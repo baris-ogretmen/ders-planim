@@ -1,0 +1,36 @@
+# ☁️ Ders günü hatırlatması — sen Ders Planı'nı açmasan da her okul günü kendiliğinden (Sürüm 16)
+# Saatler UTC: Türkiye = UTC+3. GitHub zamanlanmış görevleri birkaç dakika gecikebilir; hatırlatmanın velilere gidiş saati yine 19:00'dur.
+name: Ders günü hatırlatması (otomatik)
+on:
+  schedule:
+    - cron: "47 4 * * 1-5"    # 07:47 · sabah telafisi (bugünün hatırlatması gitmediyse, ilk dersten önce)
+    - cron: "13 13 * * 1-5"   # 16:13 · dersler bitti → yarının hatırlatması hazırlanır, 19:00'a konur, sana bildirim
+    - cron: "23 15 * * 0-5"   # 18:23 · yedek deneme (Pazar dahil: Pazartesi dersi)
+    - cron: "17 16 * * 0-4"   # 19:17 · "📣 velilere gitti" bildirimi
+  workflow_dispatch:
+    inputs:
+      deneme:
+        description: "Deneme (hiçbir şey göndermez, yalnız ne gideceğini gösterir)"
+        type: boolean
+        default: true
+concurrency:
+  group: hatirlatma
+  cancel-in-progress: false
+jobs:
+  calistir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tarayıcıyı kur
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+      - name: Hatırlatmayı çalıştır
+        env:
+          DENEME: ${{ github.event_name == 'workflow_dispatch' && inputs.deneme && '1' || '0' }}
+          ZAMAN: ${{ github.event.schedule }}
+        run: python .github/sunucu/oto_hatirlatma.py

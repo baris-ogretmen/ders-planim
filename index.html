@@ -5903,7 +5903,7 @@ try{ APP.onceki={surum:'4.7',satir:5449,kb:648}; APP.surum='4.8'; APP.tarih='11.
    SÜRÜM 4.9 — 📋 Yoklama Defteri (Ders Saati’nden, salt okunur rapor)
    + 🏦 baris-kasa · 🔔 bildirim/hatırlatma · 🧰 Araçlar · ℹ️ Hakkında
    ============================================================ */
-var ZSTD_SURUM='14';
+var ZSTD_SURUM='16';
 var KASA_YER='KASA-anahtar-kasada-saklaniyor-00';
 /* ---------- Yoklama kaynağı: Ders Saati hafızası (aynı adres → aynı tarayıcı) ---------- */
 var PYK={t:0,v:null};
@@ -8333,5 +8333,935 @@ try{ APP.onceki={surum:'14',satir:8161,kb:1209}; APP.surum='15'; APP.tarih='28.1
   ZSTD_SURUM='15'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='15'; }catch(e){}
 </script>
 
+<script id="dpSunucu16">
+/* ===== Sürüm 16: ☁️ SUNUCUDA OTOMATİK HATIRLATMA — Barış istedi (29 Kasım 2026): “ben Ders Planı’na ya da Ders Saati’ne girmesem de hatırlatma gitsin, bana bildirim gelsin”
+   1) Bu sayfa (tahtada, telefonda — nerede açılırsa) hatırlatmanın ihtiyaç duyduğu ayarları buluta yedekler: maas_config/robotik_sunucu_baris
+      (ders programı tablosu, ilerleme, tatiller, otomatik pilot ayarı, gönderim kayıtları). Yoklama, öğrenci adı, şifre ve anahtarlar ASLA gitmez.
+   2) GitHub’daki zamanlanmış görev (.github/workflows/hatirlatma.yml) her okul günü bu sayfayı sunucuda “#oto-sunucu” ile açar:
+      yedeği yükler → aynı tam otomatik akış çalışır (yarının hatırlatması Değişim’e 19:00 yayınlı konur) → Barış’a bildirim.
+      19:00’dan sonra ayrıca “📣 velilere gitti” bildirimi. Yedek 10 günden eskiyse “bir kez aç” uyarısı.
+   Hiçbir eski davranış değişmez; tahtada açık olursa yine kendisi yapar, iki taraf da Değişim’deki kaydı kontrol ettiği için çift gönderim olmaz. */
+(function(){
+  var BELGE='robotik_sunucu_baris', H=String(location.hash||''), SUNUCU=/oto-sunucu/.test(H), DENEME=/oto-sunucu-deneme/.test(H);
+  var IZIN=/^(dk_(hp_|oto_|ilr|yarim|tatil|plan_|ozel_plan|donem_bas|eko_|prog|konu_video|mufredat|film_|site_url|dp_url|isl_|neden|tahta_paylas|surum|model)|dp_eko|zstd_bs_|zkasa_url)/; /* dk_ders_not / dk_derse_ek (serbest notlar) bilerek YOK */
+  var YASAK=/key|api|sifre|şifre|token|parola|isim|ogrenci|öğrenci|giris|yoklama|sunucu_/i;
+  function imza(s){ var h=5381; for(var i=0;i<s.length;i++){ h=((h<<5)+h+s.charCodeAt(i))|0; } return String(h>>>0)+':'+s.length; }
+  var ONCE=/^(barisDersSaati\.v1|dk_oto_|dk_hp_prog|dk_prog|dk_tatil|dk_ilr|dk_yarim|dk_donem_bas|dk_hp_log|dk_hp_hatsure|dk_neden|dk_ozel_plan|zstd_bs_)/;
+  function bayt(x){ try{ return new TextEncoder().encode(x).length; }catch(e){ return x.length*3; } }
+  function topla(){ var o={}, top=0, ks=[]; for(var i=0;i<localStorage.length;i++) ks.push(localStorage.key(i));
+    ks.sort(function(a,b){ var x=ONCE.test(a)?0:1, y=ONCE.test(b)?0:1; return x-y||(a<b?-1:a>b?1:0); }); /* önce hatırlatmanın şart olanları */
+    ks.forEach(function(k){ if(k!=='barisDersSaati.v1'&&(!IZIN.test(k)||YASAK.test(k))) return; var v=localStorage.getItem(k); if(v==null) return;
+      if(k==='barisDersSaati.v1'){ try{ var s=JSON.parse(v); v=JSON.stringify({grid:s.grid,periods:s.periods,ov:s.ov}); }catch(e){ return; } } /* yalnız ders tablosu — yoklama/telefon yok */
+      var n=bayt(k)+bayt(v); if(n>150000||top+n>700000) return; o[k]=v; top+=n; }); /* Firestore belgesi en çok 1 MiB */
+    ['dk_ilr','dk_yarim','dk_tatil'].forEach(function(k){ if(!(k in o)){ delete o['zstd_bs_gol_'+k]; delete o['zstd_bs_ts_'+k]; } }); /* veri yoksa eşitleme izi de gitmesin (sunucu “hepsi silindi” sanmasın) */
+    return o; }
+  window.dkSunucuTopla=topla;
+  async function yedekle(zorla){ if(SUNUCU) return 'sunucu'; try{ if(!otoAyar()) return 'ayar-yok'; var o=topla(); if(!o['barisDersSaati.v1']&&!o.dk_hp_prog) return 'program-yok';
+      var js=JSON.stringify(o), im=imza(js); if(!zorla&&im===LS.get('dk_sunucu_imza','')&&Date.now()-(+LS.get('dk_sunucu_t',0)||0)<6*3600000) return 'ayni';
+      var fb=await ekoFb(), F=fb.F; await F.setDoc(F.doc(fb.db,'maas_config',BELGE),{ls:js,t:Date.now(),cihaz:(OTO.cerceve?'tahta (arka plan)':'ön planda')+' · '+String(navigator.userAgent||'').slice(0,70),surum:'16'},{merge:true});
+      LS.set('dk_sunucu_imza',im); LS.set('dk_sunucu_t',Date.now()); return 'yazildi'; }catch(e){ return 'hata:'+((e&&e.message)||e); } }
+  window.dkSunucuYedekle=yedekle;
+  if(!SUNUCU){ setTimeout(function(){ yedekle(false); },15000); setInterval(function(){ yedekle(false); },10*60000);
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') yedekle(false); }); return; }
+  /* ---------- SUNUCU MODU (GitHub görevi açar; insan bu adresi açmaz) ---------- */
+  OTO.cerceve=true; /* kart açma, onay isteyenler için bildirim gönder */
+  var push=otoPush, log=[]; window.__OTO_SUNUCU={durum:'basladi',log:log};
+  try{ LS.set('dk_oto_tam_kilit',0); }catch(e){} /* yedekle gelen eski kilit, sayfanın kendi 7. sn denetimini “meşgul” yapmasın */
+  if(DENEME){ otoPush=function(b,g){ log.push('PUSH(deneme): '+b+' — '+g); }; otoTamGonder=async function(b){ log.push('GÖNDERİLECEKTİ(deneme): '+b.key+' → '+b.sinif.map(function(x){ return x.ad; }).join(', ')); return 'hata:deneme'; };
+    otoHatIptal=async function(k){ log.push('İPTAL EDİLECEKTİ(deneme): '+k); return 0; };
+    /* deneme: Firestore'a hiçbir yazma gitmez (okuma serbest) */
+    var _ekoFbD=ekoFb; ekoFb=async function(){ var fb=await _ekoFbD.apply(this,arguments); if(fb&&fb.__deneme) return fb; var W={}, F0=fb.F; for(var k in F0) W[k]=F0[k];
+      ['setDoc','updateDoc','addDoc','deleteDoc'].forEach(function(n){ W[n]=async function(ref){ log.push('YAZACAKTI(deneme): '+n+' '+((ref&&ref.path)||'')); return null; }; });
+      W.writeBatch=function(){ var b={set:function(){ return b; },update:function(){ return b; },delete:function(){ return b; },commit:async function(){ log.push('YAZACAKTI(deneme): writeBatch'); }}; return b; };
+      W.runTransaction=async function(){ log.push('YAZACAKTI(deneme): runTransaction'); return null; };
+      EKO_FB={F:W,db:fb.db,__deneme:1}; return EKO_FB; }; }
+  async function gittiBildir(){ var n=new Date(), sa=n.getHours(); if(sa<19||sa>22) return 'saat-disi';
+    var fb=await ekoFb(), F=fb.F, sn=await F.getDoc(F.doc(fb.db,'maas_config','k12_odevler')), L=(sn.exists()&&sn.data().liste)||[], gun={};
+    L.forEach(function(e){ if(!e||e.konu!=='Ders günü hatırlatması'||!e.robotik||!e.yayin) return; if(e.yayin>Date.now()||e.yayin<Date.now()-4*3600000) return; var k=e.hatGun||'?'; (gun[k]=gun[k]||[]).indexOf(e.sinif)<0&&gun[k].push(e.sinif); });
+    var ks=Object.keys(gun); if(!ks.length) return 'yok';
+    var ref=F.doc(fb.db,'maas_config',BELGE), s2=await F.getDoc(ref), bil=((s2.exists()&&s2.data().bildirildi)||{}), yeni=ks.filter(function(k){ return !bil[k]; }); if(!yeni.length) return 'zaten';
+    yeni.forEach(function(k){ var d=new Date(k+'T12:00'); otoPush('📣 Hatırlatma velilere gitti',(isNaN(d)?k:d.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'}))+' dersi için → '+gun[k].join(', ')+'. Bir sorun görürsen dokun → Gönderdiklerim.'); bil[k]=Date.now(); });
+    if(!DENEME){ var bk=Object.keys(bil).sort(); while(bk.length>40) delete bil[bk.shift()]; await F.setDoc(ref,{bildirildi:bil},{merge:true}); } return 'bildirildi:'+yeni.join(','); }
+  function bekle(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  async function mesgulBitsin(){ for(var i=0;i<100&&OTO.mesgul;i++) await bekle(1000); }
+  async function sorOku(){ try{ var fb=await ekoFb(), F=fb.F, sn=await F.getDoc(F.doc(fb.db,'maas_config',BELGE)), u=(sn.exists()&&sn.data().sor)||{}, sor=LS.get('dk_oto_sor',{})||{};
+      Object.keys(u).forEach(function(k){ sor[k]=Math.max(+sor[k]||0,+u[k]||0); }); LS.set('dk_oto_sor',sor); }catch(e){} }
+  async function sorYaz(){ if(DENEME) return; try{ var sor=LS.get('dk_oto_sor',{})||{}, ks=Object.keys(sor).sort(function(x,y){ return sor[x]-sor[y]; }); while(ks.length>40) delete sor[ks.shift()];
+      var fb=await ekoFb(), F=fb.F; await F.setDoc(F.doc(fb.db,'maas_config',BELGE),{sor:sor},{merge:true}); }catch(e){} }
+  var sorP=sorOku(); /* hemen başla: sayfanın 7. sn denetimi de buluttaki “sorulanlar”ı görsün, aynı bildirim tekrar gitmesin */
+  setTimeout(async function(){ var s={};
+    await sorP; await mesgulBitsin(); /* sayfanın kendi 7. sn denetimi sürüyorsa bitmesini bekle */
+    try{ s.tam=otoTamMi(); s.acik=otoAcikMi(); }catch(e){}
+    if(DENEME){ try{ var L=await otoHazirla(); s.hazir=L.map(function(b){ return {tur:b.tur,key:b.key,sinif:b.sinif.map(function(x){ return x.ad; }),ornek:(b.sinif[0]&&b.sinif[0].metin||'').slice(0,400)}; }); }catch(e){ s.hazir='hata:'+((e&&e.message)||e); } }
+    else { try{ s.r=await otoKontrol(false); if(s.r==='mesgul'){ await mesgulBitsin(); s.r=await otoKontrol(false); } }catch(e){ s.r='hata:'+((e&&e.message)||e); } }
+    await mesgulBitsin(); await sorYaz();
+    try{ s.gitti=await gittiBildir(); }catch(e){ s.gitti='hata:'+((e&&e.message)||e); }
+    try{ s.gunluk=(LS.get('dk_oto_tam_gunluk',[])||[]).slice(0,3); }catch(e){}
+    window.__OTO_SUNUCU={durum:'bitti',sonuc:s,log:log}; },9000);
+})();
+</script>
+<script id="merakKapisiVeri">
+/* Merak Kapısı · Barış Öğretmen · ders başı merak soruları (Sürüm 1)
+   Yapı: window.MERAK_KAPISI = { surum, bantlar:{ ana, '12', '34', '56', '78' } }
+   Öğe: {id, s:soru, i:ipucu, c:cevap, t:tür, d:ders}
+   t: yanal | mantik | sayi | bilim | gozlem | kod | yz | satranc
+   d: genel | R (robotik-kodlama) | Y (yapay zekâ) | S (satranç) | A (akıl-zekâ) */
+(function () {
+  'use strict';
+
+  // Her satır: [t, d, soru, ipucu, cevap]
+  var HAM = {
+    ana: [
+      // ---- R · robotik-kodlama
+      ['kod', 'R', "Robotumuza “iki adım ileri git” dedik ama hiç kıpırdamadı. Sence neden?",
+        "Robotun çalışması için neye ihtiyacı var, bir düşün.",
+        "En sevilen cevap: Robotun düğmesi kapalıydı ya da pili bitmişti! Robot ancak açıkken komut dinler. (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['kod', 'R', "Robot kediye ulaşmak için 3 adım gitmeli. Biz ona 2 adım dersek ne olur?",
+        "Robot tam olarak ne dersek onu yapar.",
+        "Kediye bir adım kala durur! Robot ne eksik ne fazla, tam söylediğimiz kadar gider."],
+      ['kod', 'R', "Robota “sağa dön” diyecekken yanlışlıkla “sola dön” dersek ne olur?",
+        "Robot bizim aklımızdakini değil, söylediğimizi yapar.",
+        "Robot sola döner ve yanlış yere gider! Komutu doğru vermek bizim görevimiz."],
+      ['kod', 'R', "Dişimizi fırçalarken önce ne yaparız: fırçalamak mı, macunu fırçaya sürmek mi?",
+        "Macunsuz fırçalasak ne olurdu?",
+        "Önce macunu süreriz, sonra fırçalarız! İşleri doğru sırayla yapmaya kodlamada “algoritma” denir."],
+      ['kod', 'R', "Robota “zıpla, zıpla, zıpla” demek yerine daha kısa nasıl söyleriz?",
+        "Kaç kere zıpladığını sayalım.",
+        "“3 kere zıpla!” deriz. Aynı şeyi tekrar ettirmeye kodlamada “döngü” denir."],
+      ['kod', 'R', "Oyuncak robot araba duvara gelince kendiliğinden durdu. Duvarı nasıl anlamış olabilir?",
+        "Bizim gözümüz var; robotun neyi olabilir?",
+        "Önünde bir algılayıcı (sensör) var! Tıpkı göz gibi önündeki engeli fark eder ve durur."],
+      ['kod', 'R', "Robotun yolunda kocaman bir taş var. Robot taşa çarpmadan karşıya nasıl geçer?",
+        "Taşın içinden geçemez ama yanından geçebilir mi?",
+        "En sevilen cevap: Taşın yanından dolaşır: sağa dön, ileri git, sola dön! (Başka mantıklı yollar da doğru sayılır!)"],
+      // ---- Y · yapay zekâ
+      ['yz', 'Y', "Telefon bir resme bakıp “Bu bir kedi!” diyebiliyor. Kediyi nasıl tanımış olabilir?",
+        "Biz kediyi nasıl tanımayı öğrendik?",
+        "Önceden çok sayıda kedi resmi görerek öğrendi! Yapay zekâ da örneklerden öğrenir."],
+      ['yz', 'Y', "Bir robota hiç elma göstermedik. Elmayı görünce tanıyabilir mi?",
+        "Hiç görmediğin bir meyvenin adını bilebilir misin?",
+        "Tanıyamaz! Yapay zekâ ancak öğretilenleri bilir; önce ona elma resimleri göstermeliyiz."],
+      ['yz', 'Y', "Bir yapay zekâya hep kırmızı top resmi gösterdik. Mavi bir top görünce ne der?",
+        "Hiç mavi top görmedi ki!",
+        "Belki “Bu top değil!” der. Hep kırmızı top gördüğü için şaşırır; bu yüzden ona çok çeşitli örnek göstermeliyiz."],
+      ['yz', 'Y', "Robot arkadaşımız bizim gibi üzülebilir mi?",
+        "Robotun içinde ne var: kalp mi, kablolar mı?",
+        "Hayır, robotlar bizim gibi duygu hissetmez. Ama ekranında üzgün bir yüz gösterecek şekilde programlanabilir!"],
+      ['yz', 'Y', "Yapay zekâ kediyi köpekten ayırmayı öğrenirken resimde nelere bakar?",
+        "Kedi ile köpeğin nesi farklı?",
+        "Kulaklara, burna, tüylere, şekillere ve renklere! Bunlardaki farkları birçok resimden öğrenir."],
+      ['yz', 'Y', "Yapay zekâ hiç uyumaz, yemek de yemez. Peki onun neye ihtiyacı var?",
+        "Elektrikler kesilse ne olur?",
+        "Onun da ihtiyacı var: elektrik! Elektrik olmazsa yapay zekâ çalışamaz."],
+      ['yz', 'Y', "Konuşan hoparlöre “Merhaba!” deyince bize cevap veriyor. Sesimizi nasıl duyuyor?",
+        "Bizim kulağımız var; hoparlörün neyi var?",
+        "Mikrofonuyla duyar! Sonra öğrendiklerine bakarak bir cevap seçer; ama bizim gibi hissetmez."],
+      // ---- S · satranç
+      ['satranc', 'S', "Satranç tahtasında kaç farklı renk kare var?",
+        "Tahtaya bak, kareler hangi renkler?",
+        "İki renk: açık ve koyu! Kareler sırayla dizilir, tıpkı bir dama deseni gibi."],
+      ['satranc', 'S', "Satrançta başka taşların üstünden zıplayabilen tek taş hangisi?",
+        "Adı bir hayvanın adı!",
+        "At! At “L” şeklinde zıplar ve önündeki taşların üstünden atlayabilir."],
+      ['satranc', 'S', "Satrançta piyonlar hep ileri yürür. Hiç geri dönebilirler mi?",
+        "Piyonlar çok cesur askerlerdir.",
+        "Hayır! Piyonlar hiç geri gitmez, hep ileri yürür."],
+      ['satranc', 'S', "Kale taşı nasıl yürür: dümdüz mü, çapraz mı?",
+        "Kale bir kule gibi dimdik durur.",
+        "Dümdüz! Kale ileri, geri, sağa ve sola düz çizgide gider."],
+      ['satranc', 'S', "Oyun başlarken ilk hamleyi beyaz taşlar mı yapar, siyah taşlar mı?",
+        "Satrançta bu hiç değişmeyen bir kuraldır.",
+        "Beyaz taşlar! Satrançta ilk hamleyi her zaman beyaz yapar."],
+      ['satranc', 'S', "Fil hep çapraz gider. Açık renk karedeki fil hiç koyu renk kareye geçebilir mi?",
+        "Parmağınla tahtada çapraz yürü ve renklere bak.",
+        "Asla! Çapraz giden fil hep aynı renk karelerde kalır. Bu yüzden her oyuncunun bir açık kare, bir de koyu kare fili vardır."],
+      ['satranc', 'S', "Satrançta oyunun en önemli taşı hangisi? O kaçamayacak şekilde sıkışırsa oyun biter.",
+        "Başında taç olan, kral gibi bir taş.",
+        "Şah! Şah kaçamayacak şekilde sıkışınca buna “mat” denir ve oyun biter."],
+      // ---- A · akıl-zekâ
+      ['sayi', 'A', "Benim iki elim var, her elimde beş parmak. Toplam kaç parmağım var?",
+        "Hadi parmaklarımızı birlikte sayalım.",
+        "On! Beş ile beş on eder."],
+      ['yanal', 'A', "Bir sepette 3 elma var. Sen 2 tanesini alırsan sende kaç elma olur?",
+        "Soru sepeti değil, seni soruyor!",
+        "Sende 2 elma olur! Soru sepette kaç elma kaldığını değil, sende kaç elma olduğunu soruyordu."],
+      ['sayi', 'A', "Bir kuşun iki ayağı var. İki kuşun kaç ayağı var?",
+        "Önce bir kuşun ayaklarını, sonra öbürününkileri say.",
+        "Dört! İki ayak ve iki ayak, dört eder."],
+      ['yanal', 'A', "Kardeşim benden büyük değil, ben de ondan büyük değilim. Bu nasıl olur?",
+        "Aynı gün doğmuş olabilir miyiz?",
+        "En sevilen cevap: Biz ikiziz! Aynı gün doğduk. (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['sayi', 'A', "Hangisi daha uzun sürer: bir dakika mı, bir saat mi?",
+        "Bir ders kaç dakika sürüyor, hatırla.",
+        "Bir saat! Bir saatin içinde tam 60 dakika vardır."],
+      ['mantik', 'A', "Kare, üçgen ve daire: Hangisinin hiç köşesi yoktur?",
+        "Parmağınla şekillerin kenarında dolaş; nerede takılıyorsun?",
+        "Daire! Daire yuvarlaktır, hiç köşesi yoktur."],
+      ['mantik', 'A', "Kırmızı, mavi, kırmızı, mavi, kırmızı… Sırada hangi renk var?",
+        "Renkler sırayla tekrar ediyor mu?",
+        "Mavi! Renkler sırayla tekrar ediyor; buna “örüntü” denir."],
+      // ---- genel
+      ['bilim', 'genel', "Gökyüzü neden mavi görünür?",
+        "Güneş ışığının içinde gizli renkler var.",
+        "Güneş ışığında bütün renkler vardır! Mavi ışık havadaki çok küçük parçacıklara çarpıp her yöne daha çok saçılır, o yüzden gökyüzü mavi görünür."],
+      ['bilim', 'genel', "Bir kar tanesini avucumuza alırsak ne olur?",
+        "Elimiz sıcak mı, soğuk mu?",
+        "Erir ve suya dönüşür! Elimizin sıcaklığı kar tanesini ısıtır."],
+      ['bilim', 'genel', "Gölgemiz neden bazen önümüzde, bazen arkamızda olur?",
+        "Işık nerede duruyor, ona bak.",
+        "Işığın nerede olduğuna bağlı! Güneş arkamızdaysa gölge önümüze, önümüzdeyse arkamıza düşer."],
+      ['bilim', 'genel', "Buz küpünü bir bardak suya atınca batar mı, yüzer mi?",
+        "Limonatadaki buzlar nerede durur?",
+        "Yüzer! Buz, aynı büyüklükteki sudan daha hafiftir; bu yüzden suyun üstünde kalır."],
+      ['bilim', 'genel', "Gökkuşağını ne zaman görürüz?",
+        "İki şeyin aynı anda olması gerekir: biri yukarıda, biri havada.",
+        "Güneş parlarken havada yağmur damlaları olduğunda! Güneş ışığı damlalardan geçerken renklerine ayrılır."],
+      ['bilim', 'genel', "Birçok ağaç sonbaharda yapraklarını neden döker?",
+        "Kışın hava ve güneş nasıl olur?",
+        "Kışın hava soğuk, güneş azdır. Ağaç kışı rahat geçirmek için yapraklarını döker, baharda yenilerini çıkarır."],
+      ['bilim', 'genel', "Bitkiler bizim gibi su içer mi?",
+        "Bitkinin ağzı yok ama toprağın içinde bir şeyi var.",
+        "İçer! Ama ağızla değil, kökleriyle topraktan suyu çekerler."],
+      ['yanal', 'genel', "Hangi şey biz kurulandıkça ıslanır?",
+        "Banyodan çıkınca ne kullanırız?",
+        "Havlu! Bizi kuruladıkça kendisi ıslanır."],
+      ['yanal', 'genel', "Ayakları var ama hiç yürümez. Bu nedir?",
+        "Şu an sınıfta etrafına bak.",
+        "En sevilen cevap: Masa ya da sandalye! (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['gozlem', 'genel', "Sınıfımızda kaç pencere var? Önce iyice bak, sonra gözlerini kapatıp söyle!",
+        "Gözünü kapatmadan önce pencereleri parmağınla say.",
+        "Hadi birlikte sayalım! Etrafa dikkatle bakmak, iyi bir kâşifin ilk adımıdır."],
+      ['gozlem', 'genel', "Uğur böceğinin sırtında hangi renkler var?",
+        "Bahçede gördüğün uğur böceğini hatırla.",
+        "Çoğunlukla kırmızı üstünde siyah benekler! Ama sarı ya da turuncu uğur böcekleri de vardır."],
+      ['bilim', 'genel', "Ay bazen yuvarlak, bazen ince bir dilim gibi görünür. Neden?",
+        "Ay kendi ışığını yapmaz.",
+        "Ay, Güneş'in ışığını yansıtır. Dünya'nın etrafında dönerken aydınlık yüzünün ne kadarını gördüğümüz değişir."],
+      ['bilim', 'genel', "Şişirdiğimiz balonu ağzını bağlamadan bırakırsak neden uçarak kaçar?",
+        "Balonun içindeki hava nereye gidiyor?",
+        "İçindeki hava hızla dışarı fışkırır ve balonu ters yöne iter! Roketler de buna benzer şekilde çalışır."],
+      ['sayi', 'genel', "Bir üçgenin kaç köşesi var?",
+        "Adının içinde bir sayı saklı!",
+        "Üç! Adı da buradan gelir: üç köşeli şekil, üçgen."],
+      ['mantik', 'genel', "Suda yüzerim, sarıyım ve “vak vak” derim. Ben kimim?",
+        "Göldeki tüylü arkadaşlarımızı düşün.",
+        "Ördek! Hatta banyodaki oyuncak ördek de olabilir."],
+      ['yanal', 'genel', "Kapısı var ama ev değil, tekerleği var ama bisiklet değil. Ben neyim?",
+        "İçine oturup yolculuk yaparız.",
+        "En sevilen cevap: Araba! (Otobüs de doğru sayılır!)"],
+      ['bilim', 'genel', "Mıknatıs hangisini kendine çeker: tahta kaşığı mı, demir ataşı mı?",
+        "Mıknatıs bazı metalleri sever.",
+        "Demir ataşı! Mıknatıs demir gibi bazı metalleri çeker; tahtayı ve kâğıdı çekmez."]
+    ],
+
+    '12': [
+      // ---- R
+      ['kod', 'R', "Robot labirentte şu kuralla gidiyor: “Önün boşsa ileri git, değilse sağa dön.” Bu tür kurallara kodlamada ne denir?",
+        "Kuralın içinde “eğer” sözcüğü saklı.",
+        "“Eğer… ise…” yani koşul denir! Robot her adımda duruma bakar ve ona göre karar verir."],
+      ['kod', 'R', "Robota “Peyniri ekmeğin üstüne koy” dedik ama önce ekmeği tabağa koymasını söylemedik. Ne olur?",
+        "Robot eksik adımı kendisi tamamlar mı?",
+        "En sevilen cevap: Ekmek ortada yok; robot peyniri masaya bırakır ya da ne yapacağını bilemez! Bilgisayarlar her adımı tek tek ister; bir adım atlanırsa iş bozulur. (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['kod', 'R', "Robot kare çizmek için “ileri git, sağa dön” komutlarını kaç kez yapmalı?",
+        "Karenin kaç kenarı var?",
+        "4 kez! Karenin 4 kenarı ve 4 köşesi var; aynı iki komutu 4 kez tekrarlarız."],
+      ['kod', 'R', "Kodumuzda bir hata var: Robot dans edeceğine yerinde dönüp duruyor. Bilgisayarcılar koddaki hataya ne der?",
+        "İngilizcede küçük bir böceğin adı.",
+        "“Bug”, yani böcek der! Hatayı bulup düzeltmeye de “hata ayıklama” (debug) denir."],
+      ['kod', 'R', "Trafik ışıklarını kim yakıp söndürüyor? Başında biri mi bekliyor?",
+        "Işık hep aynı sırayla değişiyor; bunu kim hatırlıyor olabilir?",
+        "İçinde küçük bir bilgisayar var! “Şu kadar saniye kırmızı yan, sonra yeşil” diye programlanmıştır; bazıları sensörlerle araçları da algılar."],
+      ['kod', 'R', "Robot tavşan havuca gidecek. Okları dizdik: ↑ ↑ ↑ →. Her ok bir adımsa tavşan kaç adım atar?",
+        "Okları tek tek say.",
+        "4 adım! 3 adım yukarı, 1 adım sağa. Her ok bir adım demek."],
+      ['kod', 'R', "Bir robota “Odanı topla!” dersek neden anlamayabilir?",
+        "Bu komut kaç küçük işten oluşuyor?",
+        "Çünkü bu çok büyük bir komut! Robot “oyuncağı al, kutuya koy, tekrar et” gibi küçük ve net adımlar ister."],
+      // ---- Y
+      ['yz', 'Y', "Telefon yazarken bazen sıradaki kelimeyi tahmin eder. Bunu nasıl yapıyor?",
+        "Bazı kelimeler hep yan yana gelir, değil mi?",
+        "Çok sayıda yazıdan hangi kelimenin genelde hangisinden sonra geldiğini öğrenmiştir. Ama bazen yanılır!"],
+      ['yz', 'Y', "Bir yapay zekâ köpekleri hep gece çekilmiş karanlık resimlerden öğrenirse, gündüz çekilmiş bir köpeği tanır mı?",
+        "Hep karanlık resim görmek onu nasıl etkiler?",
+        "Zorlanabilir! Hep karanlık resim gördüğü için aydınlıkta şaşırabilir. Bu yüzden yapay zekâya çok çeşitli örnekler gösterilir."],
+      ['yz', 'Y', "Yapay zekâ her zaman doğruyu mu söyler?",
+        "Makineler de yanılabilir mi?",
+        "Hayır! Bazen çok emin görünüp yanlış söyleyebilir. Önemli bilgileri bir büyüğümüze ya da güvenilir bir kaynağa sorarak kontrol ederiz."],
+      ['yz', 'Y', "Bir oyunu binlerce kez oynayan bilgisayara ne olur?",
+        "Biz çok çalışınca ne oluyor?",
+        "O oyunda çok iyi hâle gelebilir! Bazı yapay zekâlar kendi kendine binlerce kez oynayıp hangi hamlelerin işe yaradığını öğrenir."],
+      ['yz', 'Y', "Yüz tanıyan telefon, gözlük takınca bizi yine tanır mı?",
+        "Telefon sadece gözlüğe mi bakıyor?",
+        "Çoğu zaman tanır! Yüzümüzün birçok özelliğine birlikte bakar. Ama çok değişirsek zorlanabilir."],
+      ['yz', 'Y', "Robot süpürge yerdeki çorabın çöp mü, eşya mı olduğunu bilir mi?",
+        "Robotun gözü var mı?",
+        "Basit olanlar bilmez, önüne geleni süpürmeye çalışır! Kameralı ve yapay zekâlı olanlar çorabı tanıyıp etrafından dolaşabilir."],
+      ['yz', 'Y', "Yapay zekâya resim çizdirmek istiyoruz. Ona ne vermemiz gerekir?",
+        "Kafandaki resmi ona nasıl anlatırsın?",
+        "Ne istediğimizi anlatan net bir açıklama! Ne kadar açık anlatırsak resim o kadar istediğimize benzer."],
+      // ---- S
+      ['satranc', 'S', "Satranç tahtasında toplam kaç kare var?",
+        "Bir sırada kaç kare olduğunu say, kaç sıra olduğunu da.",
+        "64! 8 sıra var ve her sırada 8 kare var; 8 tane 8, 64 eder."],
+      ['satranc', 'S', "Oyunun başında bir oyuncunun kaç piyonu vardır?",
+        "Piyonlar ikinci sırayı baştan sona doldurur.",
+        "8! Her oyuncunun 8 piyonu ve toplam 16 taşı vardır."],
+      ['satranc', 'S', "Hangi taş hem kale gibi düz hem fil gibi çapraz gidebilir?",
+        "Tahtanın en güçlü taşı.",
+        "Vezir! İki taşın gücünü birleştirdiği için tahtadaki en güçlü taştır."],
+      ['satranc', 'S', "Şah normal bir hamlede en fazla kaç kare gidebilir?",
+        "Şah yavaş ama her yöne yürüyebilir.",
+        "Sadece 1 kare, ama her yöne: ileri, geri, yana ve çapraza! (Rok ise şahla kalenin birlikte yaptığı özel bir hamledir.)"],
+      ['satranc', 'S', "Piyon dümdüz yürür. Peki rakip taşı nasıl alır?",
+        "Piyonun alma yolu yürüme yolundan farklıdır.",
+        "Çapraz! Piyon bir kare çapraz ilerideki rakip taşı alır."],
+      ['satranc', 'S', "Tahtayı doğru koymak için sağ alt köşede hangi renk kare olmalı?",
+        "Kısa bir tekerleme bunu hatırlatır: “Sağ el…”",
+        "Açık renk kare! “Sağ el beyaz” diye hatırlayabiliriz."],
+      ['satranc', 'S', "At açık renk bir karedeyken zıplarsa hangi renk kareye konar?",
+        "Tahtada bir at hamlesi dene ve renge bak.",
+        "Her zaman öbür renge! At açık kareden koyuya, koyudan açığa geçer."],
+      // ---- A
+      ['sayi', 'A', "Bir çiftlikte 3 tavuk ve 2 kedi var. Toplam kaç ayak var?",
+        "Tavukların 2, kedilerin 4 ayağı var.",
+        "14! Tavuklar 3 × 2 = 6, kediler 2 × 4 = 8 ayak; 6 + 8 = 14."],
+      ['mantik', 'A', "Kırmızı kalem mavi kalemden uzun, mavi kalem de yeşil kalemden uzun. En kısa kalem hangisi?",
+        "Kalemleri uzundan kısaya sıraya diz.",
+        "Yeşil kalem! Sıralarsak kırmızı, mavi, yeşil olur; en sonda yeşil kalır."],
+      ['sayi', 'A', "1, 3, 5, 7… Sıradaki sayı ne?",
+        "Her sayı bir öncekinden kaç fazla?",
+        "9! Sayılar ikişer ikişer artıyor; bunlar tek sayılar."],
+      ['yanal', 'A', "Bir yumurtayı haşlamak 10 dakika sürüyor. 3 yumurtayı aynı tencerede birlikte haşlamak kaç dakika sürer?",
+        "Yumurtalar sırayla mı pişiyor, aynı anda mı?",
+        "Yine 10 dakika! Üçü de aynı anda pişer."],
+      ['mantik', 'A', "Bir ipin iki ucu var. İpi ortasından bir kez kesersek toplam kaç uç olur?",
+        "Kesince kaç parça ip olur?",
+        "4 uç! İki parça ip olur ve her parçanın iki ucu vardır."],
+      ['mantik', 'A', "Bugün pazartesiyse, yarından sonraki gün hangi gündür?",
+        "Önce yarını bul, sonra bir gün daha ilerle.",
+        "Çarşamba! Yarın salı, ondan sonraki gün çarşamba."],
+      ['yanal', 'A', "Elimde 10 parmak var. Peki 10 elde kaç parmak vardır?",
+        "Bir elde kaç parmak var?",
+        "100 değil, 50! Bir elde 5 parmak var: 10 × 5 = 50."],
+      // ---- genel
+      ['bilim', 'genel', "Şimşeği önce görür, gök gürültüsünü sonra duyarız. Neden?",
+        "Işık mı daha hızlı, ses mi?",
+        "Işık sesten çok daha hızlıdır! Işık bize hemen ulaşır, ses ise yolda daha uzun süre kalır."],
+      ['bilim', 'genel', "Kutup ayıları karların arasında neden üşümez?",
+        "Kalın bir mont giymiş gibiler.",
+        "Derilerinin altında kalın bir yağ tabakası ve üstünde sık tüyleri var! Bunlar vücut ısısının dışarı kaçmasını engeller."],
+      ['bilim', 'genel', "Bir bitki uzun süre karanlık bir dolapta kalırsa ne olur?",
+        "Bitkiler besinlerini yapmak için neye ihtiyaç duyar?",
+        "Sararır ve zayıflar! Bitkiler güneş ışığını kullanarak kendi besinlerini yapar; ışık olmadan yapamaz."],
+      ['bilim', 'genel', "Deniz suyu neden tuzludur?",
+        "Nehirler denize ne taşıyor olabilir?",
+        "Yağmur suları kayalardaki tuzları çözüp nehirlerle denize taşır. Deniz suyu buharlaşınca tuz geride kalır."],
+      ['bilim', 'genel', "Kediler loş ışıkta neden bizden daha iyi görür?",
+        "Karanlıkta kedi gözleri neden parlar?",
+        "Gözlerinin arkasında ışığı geri yansıtan parlak bir tabaka var; azıcık ışığı bile iyi kullanırlar. Ama zifiri karanlıkta onlar da göremez."],
+      ['bilim', 'genel', "Arılar çiçekten çiçeğe uçarken bitkilere nasıl yardım eder?",
+        "Arıların tüylü bacaklarına ne yapışır?",
+        "Çiçek tozlarını bir çiçekten ötekine taşırlar! Böylece bitkiler meyve ve tohum yapabilir."],
+      ['bilim', 'genel', "Ellerimizi hızlı hızlı birbirine sürtünce neden ısınır?",
+        "Hadi dene ve hisset!",
+        "Sürtünme ısı oluşturur! Ellerimizin hareketi ısıya dönüşür."],
+      ['yanal', 'genel', "Hangi ayda en az gece vardır?",
+        "En kısa ay hangisi?",
+        "En sevilen cevap: Şubat! En kısa ay olduğu için gece sayısı da en azdır. (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['yanal', 'genel', "Hep yukarı çıkan ama hiç aşağı inmeyen şey nedir?",
+        "Her doğum gününde bir artar.",
+        "Yaşımız! Her yıl bir artar, hiç azalmaz."],
+      ['yanal', 'genel', "Ne kadar çok alırsan o kadar büyüyen şey nedir?",
+        "Kumdan kürekle ne alırsın?",
+        "Çukur! Topraktan ne kadar çok alırsak çukur o kadar büyür."],
+      ['yanal', 'genel', "Dişleri var ama hiç ısırmaz. Bu nedir?",
+        "Sabahları saçımızı onunla düzeltiriz.",
+        "En sevilen cevap: Tarak! (Fermuar da doğru sayılır!)"],
+      ['gozlem', 'genel', "Duvar saatinde akrep mi daha uzundur, yelkovan mı?",
+        "Sınıftaki saate bak!",
+        "Yelkovan! Uzun olan yelkovan dakikaları, kısa olan akrep saatleri gösterir."],
+      ['gozlem', 'genel', "Bir oyun zarının karşılıklı yüzlerindeki noktaları toplarsak kaç eder?",
+        "Bir zarı al, 1'in arkasına bak.",
+        "Hep 7! 1'in karşısında 6, 2'nin karşısında 5, 3'ün karşısında 4 vardır."],
+      ['yanal', 'genel', "Ali'nin annesinin üç çocuğu var: Ayşe, Mehmet ve bir de… Üçüncü çocuğun adı ne?",
+        "Soruyu en baştan bir daha dinle.",
+        "Ali! Soru en başta söyledi: Ali'nin annesi."],
+      ['sayi', 'genel', "Bir sırada Ece öndeki 3. kişi, arkadan sayınca da 3. kişi. Sırada kaç kişi var?",
+        "Ece'nin önünde kaç, arkasında kaç kişi var?",
+        "5 kişi! Ece'nin önünde 2, arkasında 2 kişi var; Ece ile birlikte 2 + 1 + 2 = 5."],
+      ['bilim', 'genel', "Yağlı bir tabağı sadece suyla yıkayınca neden temizlenmez?",
+        "Suya bir damla yağ damlatsan ne olur?",
+        "Yağ ile su karışmaz! Sabun bir ucuyla yağı, öbür ucuyla suyu tutar; böylece yağ suyla birlikte akıp gider."],
+      ['bilim', 'genel', "Kışın dışarıda nefesimiz neden duman gibi görünür?",
+        "Nefesimizin içinde görünmeyen su var.",
+        "Nefesimizdeki görünmez su buharı soğuk havada soğuyup minicik su damlacıklarına dönüşür; o “duman” bu damlacıklardır."]
+    ],
+
+    '34': [
+      // ---- R
+      ['kod', 'R', "Bir robot ışığı izliyor: Işık sağdaysa sağa, soldaysa sola dönüyor. Bunu yapabilmesi için hangi üç parçaya ihtiyacı var?",
+        "Görmek, karar vermek ve hareket etmek.",
+        "Algılayıcı ışığı görür, işlemci (beyin kartı) karar verir, motorlar hareket ettirir. Girdi → işlem → çıktı!"],
+      ['kod', 'R', "Robot şu kodu çalıştırıyor: “4 kez tekrarla: 10 adım git, sağa 90° dön.” Nasıl bir yol çizer?",
+        "4 eşit kenar, 4 dik köşe…",
+        "Kare! Üstelik 4 dönüşte toplam 360° döndüğü için başladığı yere ve yöne geri döner."],
+      ['kod', 'R', "Robot eşkenar üçgen çizecek. Her köşede kaç derece dönmeli?",
+        "Robot sonunda ilk yönüne dönmek için toplam kaç derece döner?",
+        "120 derece! Robot başladığı yöne dönmek için toplam 360° döner; 360 ÷ 3 = 120."],
+      ['kod', 'R', "Kodda “Önünde engel varsa dur” komutu yoksa robot duvara gelince ne yapar?",
+        "Robot aklına gelmeyen durumu kendiliğinden düşünür mü?",
+        "Duvara dayanıp tekerleklerini boşa döndürmeye devam eder! Robot yalnız kodda yazanı yapar; olabilecek durumları biz düşünüp kodlamalıyız."],
+      ['kod', 'R', "Bilgisayar her şeyi 0 ve 1 ile saklar. Bir lamba için 0 ve 1 ne anlama gelebilir?",
+        "Lambanın iki durumu var.",
+        "0 = kapalı, 1 = açık! Bilgisayarlar her bilgiyi bu iki durumla, yani ikili sistemle saklar."],
+      ['kod', 'R', "Kodun çalışmadı. Hepsini silip baştan mı yazmalısın, yoksa başka ne yapabilirsin?",
+        "Dedektif gibi düşün.",
+        "Kodu adım adım takip edip hatanın olduğu yeri bulmalısın! Buna hata ayıklama denir; çoğu zaman küçük bir düzeltme yeter."],
+      ['kod', 'R', "Akıllı ev sabah 7'de perdeleri açıyor; hava kapalıysa ışıkları da yakıyor. Bu kodda hangi kodlama fikirleri var?",
+        "Biri saatle, biri havayla ilgili.",
+        "Zamanlayıcı (saat 7 olunca) ve koşul (eğer hava kapalıysa)! Akıllı ev sistemleri bu tür “eğer–ise” kurallarıyla çalışır."],
+      // ---- Y
+      ['yz', 'Y', "Yapay zekâ öğrenirken en çok neye ihtiyaç duyar?",
+        "Biz örnek çözerek öğreniriz; o neyle öğrenir?",
+        "Veriye, yani çok sayıda örneğe! Ne kadar çok ve çeşitli örnek görürse o kadar iyi öğrenir."],
+      ['yz', 'Y', "E-posta programları istenmeyen reklam iletilerini nasıl ayırıyor olabilir?",
+        "Reklam iletilerinde sık geçen sözcükler var mı?",
+        "Daha önce “istenmeyen” diye işaretlenmiş çok sayıda iletiyi inceleyip içlerindeki ortak kalıpları öğrenmiştir."],
+      ['yz', 'Y', "Yapay zekâyla üretilmiş bir resmin gerçek fotoğraf olmadığını nasıl anlayabiliriz?",
+        "Ayrıntılara dikkatle bak: eller, yazılar, gölgeler.",
+        "En sevilen cevap: Ayrıntılara bakarız; parmaklar, yazılar ya da gölgeler tuhaf olabilir. Ama bu her zaman yetmez, kaynağı kontrol etmek en güvenlisidir. (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['yz', 'Y', "Harita uygulaması bir yolda trafik olduğunu nereden biliyor?",
+        "O yoldaki arabalarda da telefonlar var.",
+        "O yoldaki birçok telefonun ne kadar hızlı ilerlediğine bakar! Telefonlar yavaşladıysa orada trafik var demektir."],
+      ['yz', 'Y', "Yapay zekâ “Bu resim yüzde 90 kedi” diyor. Bu ne demek?",
+        "Yüzde 100 ile yüzde 90 arasındaki fark ne?",
+        "Büyük ihtimalle kedi, ama kesin değil! İyi ayarlanmış bir sistem böyle dediğinde kabaca 10 tahminden 9'unda haklı çıkar."],
+      ['yz', 'Y', "Yapay zekâya “En güzel renk hangisi?” diye sorarsak doğru bir cevabı var mı?",
+        "Bu bir bilgi sorusu mu, görüş sorusu mu?",
+        "Yoktur! Bu bir görüş sorusudur, herkesin cevabı farklı olabilir. Yapay zekâ ancak sık duyduğu cevapları söyleyebilir."],
+      ['yz', 'Y', "Çeviri uygulaması cümleleri çevirebiliyor ama fıkraları çevirirken neden zorlanır?",
+        "Fıkraları komik yapan ne?",
+        "Fıkralar çoğu zaman kelime oyunlarına ve kültüre dayanır! Kelimeleri çevirmek kolay, komikliği taşımak zordur."],
+      // ---- S
+      ['satranc', 'S', "Satrançta rok yapınca aynı hamlede hangi iki taş hareket eder?",
+        "Biri en önemli taş, öbürü köşedeki kule.",
+        "Şah ve kale! Rok, iki taşın aynı hamlede oynadığı tek hamledir."],
+      ['satranc', 'S', "Piyon tahtanın öbür ucuna ulaşınca ne olur?",
+        "Piyon orada terfi alır.",
+        "Terfi eder: vezir, kale, fil ya da ata dönüşebilir! Çoğu oyuncu en güçlüsü olan veziri seçer."],
+      ['satranc', 'S', "Sıra sendeyken hiç yasal hamlen yok ama şahın tehdit altında değil. Ne olur?",
+        "Bu mat değil, başka bir şey.",
+        "Pat olur ve oyun berabere biter! Mat ise şah tehdit altındayken kaçış olmamasıdır."],
+      ['satranc', 'S', "Tahtanın ortasındaki at kaç kareye gidebilir? Köşedeki at kaç kareye?",
+        "Ortadaki atın etrafındaki “L”leri tek tek say.",
+        "Ortadaki at 8 kareye, köşedeki at sadece 2 kareye gidebilir! Bu yüzden atı kenara koymak çoğu zaman iyi değildir."],
+      ['satranc', 'S', "Boş bir tahtada d4 karesindeki vezir kaç kareye gidebilir?",
+        "Önce kale gibi, sonra fil gibi say ve topla.",
+        "27 kareye! Kale gibi 14, fil gibi 13 kare. Vezirin en güçlü taş olması bu yüzden."],
+      ['satranc', 'S', "Taşların yaklaşık puanları: piyon 1, at 3, fil 3, kale 5, vezir 9. Kalesini verip rakibin atını alan oyuncu kârlı mı?",
+        "5 ile 3'ü karşılaştır.",
+        "Hayır, 2 puan zararlı! 5 puanlık kaleyi verip 3 puanlık atı aldı. (Puanlar bir rehberdir; taşların konumu da önemlidir.)"],
+      ['satranc', 'S', "İki şah satranç tahtasında yan yana durabilir mi?",
+        "Şah kendini tehdit altına sokan bir kareye gidebilir mi?",
+        "Asla! Yan yana gelseler birbirlerini tehdit ederlerdi; şah kendini tehdit altına sokan hamle yapamaz."],
+      // ---- A
+      ['yanal', 'A', "Hangisi daha ağır: 1 kilogram pamuk mu, 1 kilogram demir mi?",
+        "Sayılara dikkat et!",
+        "İkisi de aynı: 1 kilogram! Demir daha az yer kaplar ama ağırlıkları eşittir."],
+      ['sayi', 'A', "Bir salyangoz 10 metrelik duvara tırmanıyor: Gündüz 3 metre çıkıyor, gece 2 metre kayıyor. Kaçıncı gün tepeye ulaşır?",
+        "Son gün tepeye ulaşınca artık geri kaymaz.",
+        "8. gün! İlk 7 günün sonunda 7 metrededir; 8. gün 3 metre çıkıp 10 metreye ulaşır."],
+      ['sayi', 'A', "Bir çiftlikte tavuklar ve tavşanlar var: Toplam 7 hayvan ve 20 ayak. Kaç tavşan var?",
+        "Hepsi tavuk olsaydı kaç ayak olurdu?",
+        "3 tavşan ve 4 tavuk! Hepsi tavuk olsa 14 ayak olurdu; fazladan 6 ayak var, her tavşan 2 ayak fazla getirir: 6 ÷ 2 = 3."],
+      ['sayi', 'A', "Aklımdaki sayıyı 2 ile çarpıp 3 ekledim, 11 buldum. Aklımdaki sayı kaç?",
+        "Sondan başa doğru, ters işlemlerle git.",
+        "4! Tersten gideriz: 11'den 3 çıkar 8 kalır, 8'i 2'ye böl 4 olur."],
+      ['mantik', 'A', "Üç arkadaş birbirleriyle birer kez tokalaşırsa kaç tokalaşma olur? Peki dört arkadaş?",
+        "Her yeni gelen, önceki herkesle tokalaşır.",
+        "3 arkadaşta 3, 4 arkadaşta 6 tokalaşma! Dördüncü kişi önceki üç kişiyle tokalaşır: 1 + 2 + 3 = 6."],
+      ['mantik', 'A', "Karanlık bir çekmecede 5 kırmızı ve 5 mavi çorap var. Bakmadan, kesin aynı renk bir çift bulmak için en az kaç çorap almalısın?",
+        "İlk iki çorap şanssızlıkla farklı renk çıkarsa?",
+        "3 çorap! İlk ikisi farklı renk olsa bile üçüncüsü mutlaka onlardan birinin eşi olur."],
+      ['sayi', 'A', "Saat tam 3'te akrep ile yelkovan arasında kaç derecelik açı vardır?",
+        "Saat kadranı 360°, üstünde 12 sayı var.",
+        "90 derece, yani dik açı! Her saat aralığı 360 ÷ 12 = 30°; 3 × 30 = 90."],
+      // ---- genel
+      ['bilim', 'genel', "Gün batımında gökyüzü neden turuncu ve kırmızı olur?",
+        "Güneş alçaktayken ışığı havada daha uzun yol alır.",
+        "Güneş ufka yakınken ışığı havanın içinde çok daha uzun yol gider. Mavi ışık yolda saçılıp dağılır, bize en çok turuncu ve kırmızı ulaşır."],
+      ['bilim', 'genel', "Bardağa buzlu su koyunca bardağın dışı neden ıslanır? Bardak sızdırıyor mu?",
+        "Islaklık bardağın içinden değil, havadan geliyor.",
+        "Sızdırmıyor! Havadaki görünmez su buharı soğuk bardağa değince soğuyup su damlacıklarına dönüşür. Buna yoğuşma denir."],
+      ['bilim', 'genel', "Uzay istasyonundaki astronotlar neden süzülür? Orada yerçekimi yok mu?",
+        "İstasyon Dünya'nın etrafında çok hızlı dönüyor.",
+        "Yerçekimi var! İstasyon ve astronotlar Dünya'nın etrafında hep birlikte serbestçe “düşerek” döner; bu yüzden süzülüyormuş gibi görünürler."],
+      ['bilim', 'genel', "Kış, Dünya Güneş'ten uzaklaştığı için mi gelir?",
+        "Dünya'nın ekseni eğiktir.",
+        "Hayır! Dünya'nın ekseni eğik olduğu için kışın Güneş ışınları bize daha yatık gelir ve günler kısalır. Hatta Dünya ocak ayında Güneş'e en yakın konumdadır!"],
+      ['bilim', 'genel', "Ay'a giden astronotların ayak izleri neden hâlâ duruyor olabilir?",
+        "Dünya'da ayak izlerini ne siler?",
+        "Ay'da rüzgâr ve yağmur yok, havası da neredeyse yok! İzleri silecek bir şey olmadığı için çok uzun süre kalabilir."],
+      ['bilim', 'genel', "Bukalemun yalnız saklanmak için mi renk değiştirir?",
+        "Renkler bir mesaj da olabilir mi?",
+        "Hayır! Renk değiştirmesinin önemli nedenleri başka bukalemunlara mesaj vermek ve vücut ısısını ayarlamaktır. Derisindeki minik kristallerin dizilişi değişince rengi de değişir."],
+      ['bilim', 'genel', "Kocaman, demir bir gemi nasıl oluyor da suda yüzüyor?",
+        "Su, içine giren cisimleri yukarı doğru iter.",
+        "Su cisimleri yukarı iter! Geminin içi boş ve geniştir, çok fazla suyu kenara iter; bu itme geminin ağırlığını taşıyacak kadar büyüktür."],
+      ['bilim', 'genel', "Yarasalar karanlıkta yollarını nasıl bulur?",
+        "Yankıyı düşün: bir mağarada bağırınca ne olur?",
+        "Çoğu yarasa çok tiz sesler çıkarır ve yankısını dinler! Yankı ne kadar çabuk dönerse engel o kadar yakındır."],
+      ['yanal', 'genel', "Hangi soruya asla “evet” diye cevap veremezsin?",
+        "Cevap verebilmek için uyanık olmalısın.",
+        "En sevilen cevap: “Uyuyor musun?” Uyuyorsak cevap veremeyiz, cevap veriyorsak uyumuyoruzdur! (Başka mantıklı cevaplar da doğru sayılır!)"],
+      ['yanal', 'genel', "Kırmızı ev kırmızı tuğladan, mavi ev mavi tuğladan yapılır. Peki seralar neyden yapılır?",
+        "Renk tuzağına düşme!",
+        "Camdan (ya da şeffaf naylondan)! Soru seni renk tuzağına düşürmek istedi."],
+      ['yanal', 'genel', "Bir koşu yarışında ikinci sıradaki kişiyi geçersen kaçıncı olursun?",
+        "Kimin yerini aldın?",
+        "İkinci! Birinciyi değil, ikinciyi geçtin; onun yerini aldın."],
+      ['gozlem', 'genel', "Klavyedeki harfler neden alfabe sırasıyla dizilmemiş?",
+        "Klavyeler eski daktilolardan gelir.",
+        "Yaygın Q klavye eski daktilo düzeninden gelir. Türkçe için geliştirilen F klavyede ise sık kullanılan harfler parmakların en kolay ulaştığı yerlere konmuştur."],
+      ['gozlem', 'genel', "Arı peteğindeki gözler hangi şekildedir? Neden o şekil?",
+        "Altı kenarlı bir şekil.",
+        "Altıgen! Altıgenler arada boşluk bırakmadan yan yana dizilir; az balmumuyla çok yer kaplar."],
+      ['sayi', 'genel', "1'den 10'a kadar olan sayıları en hızlı nasıl toplarız?",
+        "Baştan ve sondan birer sayı alıp eşleştir.",
+        "Eşleştirerek! 1+10, 2+9, 3+8, 4+7, 5+6: beş tane 11, yani 55."],
+      ['sayi', 'genel', "Bir kutuda 10 bilye var. Kırmızılar mavilerden 4 fazla. Kaç kırmızı bilye var?",
+        "Fazlalığı bir kenara koy, kalanı ikiye böl.",
+        "7 kırmızı, 3 mavi! 10'dan fazlalık olan 4'ü çıkar, 6 kalır; ikiye bölersen 3 mavi; 3 + 4 = 7 kırmızı."],
+      ['bilim', 'genel', "Su dolu bardağa koyduğumuz kalem neden kırık gibi görünür?",
+        "Işık sudan havaya geçerken yolu biraz değişir.",
+        "Işık sudan havaya geçerken yönü biraz değişir, buna kırılma denir! Bu yüzden kalemin sudaki kısmını olduğundan farklı bir yerde görürüz."],
+      ['bilim', 'genel', "Örümcekler böcek midir?",
+        "Bacaklarını say!",
+        "Hayır! Böceklerin 6, örümceklerin 8 bacağı vardır. İkisi de eklembacaklıdır ama farklı gruplardandır."]
+    ],
+
+    '56': [
+      // ---- R
+      ['kod', 'R', "Robotun hızı saniyede 20 santimetre. 3 metrelik yolu kaç saniyede gider?",
+        "Önce metreyi santimetreye çevir.",
+        "15 saniyede! 3 metre = 300 cm; 300 ÷ 20 = 15."],
+      ['kod', 'R', "Çizgi izleyen robot yerdeki siyah çizgiyi nasıl görür?",
+        "Siyah ve beyaz yüzeyler ışığı farklı yansıtır.",
+        "Altındaki algılayıcı yere ışık gönderir ve geri yansıyanı ölçer. Siyah yüzey ışığın çoğunu soğurur, beyaz yansıtır; robot farkı böyle anlar."],
+      ['kod', 'R', "Bir döngü hiç bitmezse ne olur?",
+        "Durma koşulu olmayan bir tekrar düşün.",
+        "Program aynı işi sonsuza kadar tekrarlar ve takılıp kalır! Robotlarda bazen bilerek “sürekli tekrarla” kullanırız; ama bir hesap programında bitmeyen döngü genellikle hatadır."],
+      ['kod', 'R', "1 ile 100 arasında bir sayı tuttum. Her tahminine “büyük” ya da “küçük” diyeceğim. En kötü durumda kaç tahminde kesin bulursun?",
+        "Her seferinde kalan aralığın tam ortasını söyle.",
+        "En fazla 7 tahminde! Her tahmin aday sayıları yarıya indirir ve 7 tahminle 127 sayıya kadar ayırt edilebilir. Bu yönteme ikili arama denir."],
+      ['kod', 'R', "Robot kol bir bardağı ezmeden tutabilmek için neyi bilmesi gerekir?",
+        "Bir yumurtayı tutarken ne kadar sıktığını düşün.",
+        "Ne kadar sıktığını! Parmak uçlarındaki kuvvet algılayıcıları basıncı ölçer; robot yeterince sıkınca durur."],
+      ['kod', 'R', "Kodlamada değişken nedir? Bir oyundaki “puan” bunun neresinde?",
+        "İçine değer koyduğumuz etiketli bir kutu düşün.",
+        "Değişken, içinde değer saklayan etiketli bir kutudur! “Puan” kutusu oyun başında 0'dır ve her altın toplandığında 1 artar."],
+      ['kod', 'R', "Kodda “Eğer sıcaklık > 30 ise fanı aç” yazdık. Sıcaklık tam 30 derece olursa fan açılır mı?",
+        "“>” işaretinin anlamını düşün.",
+        "Açılmaz! “>” büyüktür demektir ve 30, 30'dan büyük değildir. 30'da da açılsın istiyorsak “≥” kullanmalıyız."],
+      // ---- Y
+      ['yz', 'Y', "Yapay zekâda “dengesiz veri” ne demek? Bir örnekle anlat.",
+        "Örneklerin bir kısmı çok, bir kısmı az olursa?",
+        "Bazı örnekler çok, bazıları az olunca yapay zekâ da öyle öğrenir! Örneğin hep tek bir köpek cinsi gören sistem, başka cinsleri tanımakta zorlanır."],
+      ['yz', 'Y', "Sohbet botları cümleleri nasıl kuruyor? Bizim gibi mi düşünüyorlar?",
+        "Telefondaki kelime tahminini hatırla.",
+        "Çok büyük miktarda metinden öğrendiği kalıplara göre sıradaki uygun kelime parçasını tahmin ederek yazar. Bizim gibi duyguları ve yaşantıları yoktur."],
+      ['yz', 'Y', "Bir yapay zekâ köpek resimlerine “kurt” diyor; çünkü arka planda kar var. Sorun ne?",
+        "Eğitimdeki kurt resimlerinin arka planı nasıldı?",
+        "Yanlış ipucunu öğrenmiş! Eğitimdeki kurt resimlerinin çoğu karlı olduğundan hayvana değil, kara bakmayı öğrenmiş. Yapay zekânın neye baktığını kontrol etmek bu yüzden önemlidir."],
+      ['yz', 'Y', "Yapay zekâ sohbetinde adresimizi ve telefon numaramızı yazmalı mıyız?",
+        "Yazdıklarımız nerede saklanıyor olabilir?",
+        "Hayır! Yazdıklarımız başka yerlerde saklanabilir. Kişisel bilgileri yalnızca güvendiğimiz büyüklerimizin izniyle paylaşırız."],
+      ['yz', 'Y', "Bir yapay zekâ “Ankara Türkiye'nin başkentidir” diye bilir ama bugünkü havayı kendi başına neden bilmez?",
+        "Ne zamana kadarki bilgilerle eğitildi?",
+        "Belirli bir tarihe kadarki verilerle eğitilmiştir! Güncel bilgi için internete ya da bir hava durumu servisine bağlanması gerekir."],
+      ['yz', 'Y', "Yapay zekâ ödevi yapabiliyorsa, biz neden yine de öğrenmeliyiz?",
+        "Yapay zekânın yanlışını kim fark edecek?",
+        "Öğrenmek, beynimizdeki bağlantıları güçlendirerek bizi geliştirir! Ayrıca yapay zekânın yanlışlarını ancak konuyu bilen biri fark edebilir."],
+      ['yz', 'Y', "Dünya satranç şampiyonlarını yenen bir satranç programı bir bardağa su doldurabilir mi?",
+        "O program ne için yapılmıştı?",
+        "Hayır! Yalnız satranç için yapılmış program yalnız satranç oynar. Pek çok işi insan kadar esnek yapan bir yapay zekâ yapmak hâlâ çok zordur."],
+      // ---- S
+      ['satranc', 'S', "Satrançta “çatal” ne demek?",
+        "Çatalın kaç dişi var?",
+        "Bir taşın aynı anda iki rakip taşa saldırmasıdır! Rakip ikisini birden kurtaramaz; atlar çatalda çok ustadır."],
+      ['satranc', 'S', "Satrançta oyunun başından itibaren en kısa mat kaç hamlede olabilir?",
+        "Beyaz, şahının önündeki piyonları çok kötü oynarsa…",
+        "Siyahın 2. hamlesinde! Beyaz 1.f3 e5 2.g4 oynarsa siyah 2…Vh4 ile mat eder. Ders: Şahın önündeki piyonları gelişigüzel oynama!"],
+      ['sayi', 'S', "Satranç tahtasının ilk karesine 1 pirinç, ikincisine 2, üçüncüsüne 4 koyuyoruz; her kare öncekinin iki katı. Son kareye kaç pirinç düşer?",
+        "64. kare için 2'yi 63 kez kendisiyle çarp.",
+        "2⁶³ tane, yani yaklaşık 9,2 kentilyon (9 milyar kere milyar) pirinç! Bu, dünyanın yüzlerce yılda ürettiği pirinçten bile fazladır."],
+      ['satranc', 'S', "“Geçerken alma” (en passant) ne zaman yapılır?",
+        "Rakip piyon iki kare atlayıp senin piyonunun yanına geldiyse…",
+        "Rakip piyon ilk hamlesinde iki kare ilerleyip senin piyonunun hemen yanına gelirse, onu bir kare ilerlemiş gibi çapraz alabilirsin. Ama yalnız hemen bir sonraki hamlede!"],
+      ['satranc', 'S', "Tahtaya birbirini tehdit etmeyen en fazla kaç kale yerleştirebilirsin?",
+        "Bir sırada iki kale olursa ne olur?",
+        "8! Her sırada ve her sütunda en fazla bir kale olabilir; 8 sıra olduğundan en fazla 8 kale."],
+      ['satranc', 'S', "Yalnız şahı kalmış rakibe şah + kale ile mat yapılabilir mi? Peki şah + tek fille?",
+        "Fil yalnız tek renk karelerde dolaşır.",
+        "Şah + kale ile mat yapılır! Ama şah + tek fil ya da şah + tek at ile mat yapmak imkânsızdır; oyun berabere biter."],
+      ['satranc', 'S', "Oyunda aynı pozisyon üç kez tekrarlanırsa ne olabilir?",
+        "İkisi de ilerleyemiyorsa…",
+        "Oyunculardan biri beraberlik isteyebilir! Buna “üç kez tekrar” kuralı denir."],
+      // ---- A
+      ['mantik', 'A', "Üç kutu var: “Elma”, “Armut” ve “Karışık”. Etiketlerin hepsi yanlış. Tek bir kutudan bakmadan tek bir meyve çekerek bütün etiketleri nasıl düzeltirsin?",
+        "Hangi kutunun karışık olmadığından eminsin?",
+        "“Karışık” yazan kutudan çek! Elma çıktıysa o kutu “Elma”dır. “Armut” etiketli kutu armut olamaz, o hâlde “Karışık”tır; “Elma” etiketli kutu da “Armut” olur."],
+      ['sayi', 'A', "Bir sayının yarısının yarısı 5 ise sayı kaçtır?",
+        "Tersten git: iki kere iki katına çıkar.",
+        "20! 5'in iki katı 10, 10'un iki katı 20."],
+      ['sayi', 'A', "Bir kitabın sayfaları 1'den 100'e kadar numaralı. Numaraları yazarken kaç kez “9” rakamı kullanılır?",
+        "Birler basamağını ve onlar basamağını ayrı ayrı say.",
+        "20 kez! Birler basamağında 10 kez (9, 19, …, 99), onlar basamağında 10 kez (90–99). 99'da iki tane 9 olduğuna dikkat!"],
+      ['yanal', 'A', "Ahmet 5 yaşındayken ablası onun iki katı yaşındaydı. Ahmet 30 yaşına gelince ablası kaç yaşında olur?",
+        "Yaş farkı hiç değişir mi?",
+        "35! Ablası 10, Ahmet 5 yaşındayken fark 5'ti; yaş farkı hep 5 kalır."],
+      ['sayi', 'A', "Bir saat 6'yı çalarken ilk vuruştan son vuruşa 5 saniye geçiyor. 12'yi çalarken kaç saniye geçer?",
+        "Vuruşları değil, aralıkları say.",
+        "11 saniye! 6 vuruşta 5 ara var, her ara 1 saniye. 12 vuruşta 11 ara olur."],
+      ['sayi', 'A', "Bir göldeki nilüferler her gün iki katına çıkıyor ve göl 30. gün tamamen doluyor. Göl yarıya kaçıncı gün dolmuştur?",
+        "Dolmadan bir gün önce ne kadar doluydu?",
+        "29. gün! Her gün iki katına çıktığı için, tamamen dolmadan bir gün önce yarı doludur."],
+      ['sayi', 'A', "3 aşçı 3 dakikada 3 kurabiye yapıyor. 6 aşçı 6 dakikada kaç kurabiye yapar?",
+        "Önce bir aşçının 3 dakikada kaç kurabiye yaptığını bul.",
+        "12! Her aşçı 3 dakikada 1 kurabiye yapıyor, 6 dakikada 2 yapar. 6 aşçı × 2 = 12."],
+      // ---- genel
+      ['bilim', 'genel', "Ay neden bize hep aynı yüzünü gösterir?",
+        "Ay kendi etrafında ne kadar sürede döner?",
+        "Ay kendi ekseni etrafında, Dünya'nın çevresindeki bir turu ile aynı sürede bir kez döner! Bu yüzden hep aynı yüzünü görürüz; arka yüzü de güneş alır, “karanlık” değildir."],
+      ['bilim', 'genel', "Yıldızlar neden göz kırpar gibi titreşir de gezegenler daha az titreşir?",
+        "Işık bize gelirken hareketli havadan geçer.",
+        "Yıldız ışığı atmosferdeki hareketli hava katmanlarında sürekli yön değiştirir. Yıldızlar nokta gibi olduğu için çok titrer; gezegenler küçük bir disk gibi göründüğünden titreşim dengelenir."],
+      ['bilim', 'genel', "Yüksek dağlarda su neden 100 °C'ye ulaşmadan kaynar?",
+        "Yukarı çıktıkça hava basıncı ne olur?",
+        "Yükseklerde hava basıncı azalır! Suyun üstüne bastıran hava azalınca su daha düşük sıcaklıkta kaynar."],
+      ['bilim', 'genel', "Ses uzayda yayılır mı?",
+        "Ses bir titreşimdir; titreyecek bir şey gerekir.",
+        "Hayır! Ses, hava ya da su gibi bir ortamda titreşerek yayılır. Uzay neredeyse boş olduğu için ses orada taşınamaz."],
+      ['bilim', 'genel', "Kocaman bir ağaç, gövdesini oluşturan maddenin çoğunu nereden alır: topraktan mı?",
+        "Yapraklar havadan bir gaz alır.",
+        "Şaşırtıcı ama çoğunu havadan alır! Yapraklar havadaki karbondioksiti ışık yardımıyla suyla birleştirip şekere çevirir. Topraktan çoğunlukla su ve mineraller gelir."],
+      ['bilim', 'genel', "Havasız bir yerde bir tüy ile bir çekiç aynı anda bırakılırsa hangisi önce düşer?",
+        "Tüyü yavaşlatan şey ne?",
+        "Aynı anda düşerler! Tüyü yavaşlatan havanın direncidir. Astronot David Scott 1971'de Ay'da bunu denedi ve ikisi birlikte yere düştü."],
+      ['bilim', 'genel', "Bal, ağzı kapalı saklanınca neden çok uzun süre bozulmaz?",
+        "Balda su mu çok, şeker mi?",
+        "Balda su çok az, şeker çok fazladır ve bal biraz asitlidir. Mikroplar böyle bir ortamda çoğalamaz."],
+      ['bilim', 'genel', "Güneş'ten çıkan ışık Dünya'ya ne kadar sürede ulaşır?",
+        "Işık çok hızlıdır ama Güneş çok uzaktadır.",
+        "Yaklaşık 8 dakika 20 saniyede! Yani gördüğümüz Güneş, aslında birkaç dakika önceki hâlidir."],
+      ['yanal', 'genel', "İki baba ve iki oğul pastaneye gitti, üç dondurma aldılar ve herkese birer dondurma düştü. Nasıl?",
+        "Bir kişi hem baba hem oğul olabilir mi?",
+        "Onlar dede, baba ve torun! Ortadaki kişi hem babadır hem oğuldur; yani toplam 3 kişiler."],
+      ['yanal', 'genel', "Kaç ayda 28 gün vardır?",
+        "“Yalnız 28 gün” demedim!",
+        "12 ayın hepsinde! Her ayda en az 28 gün vardır."],
+      ['yanal', 'genel', "Ben ne kadar çoğalırsam sen o kadar az görürsün. Ben neyim?",
+        "Gece olunca artar.",
+        "En sevilen cevap: Karanlık! (Sis de mantıklı bir cevaptır!)"],
+      ['bilim', 'genel', "Atlıkarıncada dış sıradaki at mı daha hızlı gider, iç sıradaki mi?",
+        "İkisi de bir turu aynı sürede tamamlar; hangisi daha çok yol gider?",
+        "Dış sıradaki! İkisi de turu aynı sürede bitirir ama dıştaki at daha büyük bir çember çizer, yani aynı sürede daha çok yol gider."],
+      ['gozlem', 'genel', "Aynanın karşısında sağ elini kaldırınca aynadaki görüntün hangi elini kaldırıyor gibi görünür?",
+        "Ayna sağı solu mu, önü arkayı mı ters çevirir?",
+        "Sol elini kaldırıyor gibi görünür! Ayna aslında önü arkayı ters çevirir; görüntü bize dönük olduğu için onu sol el gibi algılarız."],
+      ['sayi', 'genel', "Çevresi 20 cm olan dikdörtgenlerden alanı en büyük olanın kenarları kaç cm'dir?",
+        "6 × 4, 7 × 3 ve 5 × 5'i karşılaştır.",
+        "5 cm × 5 cm, yani kare! Alanı 25 cm² olur; 6 × 4 = 24, 7 × 3 = 21. Kareye yaklaştıkça alan büyür."],
+      ['mantik', 'genel', "Odanın dışında 3 düğme, içinde 3 eski tip (akkor) ampul var. Odaya yalnız bir kez girebilirsin. Hangi düğmenin hangi ampulü yaktığını nasıl bulursun?",
+        "Ampuller yanınca ışığın yanında başka ne verir?",
+        "1. düğmeyi açıp birkaç dakika bekle, kapat; 2. düğmeyi açıp içeri gir. Yanan ampul 2.'nin, sönük ama sıcak olan 1.'nin, soğuk olan 3.'nündür."],
+      ['sayi', 'genel', "Sınıfta 30 öğrenci var. En az iki öğrencinin aynı ayda doğmuş olması kesin midir?",
+        "Yılda kaç ay var?",
+        "Evet, kesindir! 12 ay var; ilk 12 öğrenci farklı aylarda doğmuş olsa bile 13. öğrenci mutlaka birinin ayına düşer. Buna güvercin yuvası ilkesi denir."],
+      ['bilim', 'genel', "Pusula iğnesi neden hep kuzeyi gösterir?",
+        "Dünya dev bir mıknatıs gibi davranır.",
+        "Dünya'nın bir manyetik alanı var! Pusula iğnesi küçük bir mıknatıstır ve bu alana göre hizalanır; ucu manyetik kuzeye döner (coğrafi kuzeye çok yakındır ama aynı nokta değildir)."]
+    ],
+
+    '78': [
+      // ---- R
+      ['kod', 'R', "Robot süpürge odanın haritasını nasıl çıkarır?",
+        "Duvarlara olan uzaklığı ölçebilen algılayıcılar düşün.",
+        "Lazer ya da kamera algılayıcılarıyla çevreye olan uzaklıkları ölçer ve dolaştıkça birleştirir. Hem harita çıkarıp hem o haritada kendi yerini bulmaya SLAM denir."],
+      ['kod', 'R', "Alfabetik sıralı 1.000.000 isim var. İkili aramayla bir ismi en fazla kaç adımda bulursun?",
+        "2'nin kaçıncı kuvveti bir milyonu geçer?",
+        "Yaklaşık 20 adımda! Her adımda liste yarıya iner ve 2²⁰ = 1.048.576 bir milyonu geçer. Tek tek baksaydık bir milyon adım gerekebilirdi."],
+      ['kod', 'R', "8 bit ile kaç farklı sayı yazılabilir?",
+        "Her bit 0 ya da 1 olabilir.",
+        "256! 2⁸ = 256; yani 0'dan 255'e kadar sayılar yazılabilir."],
+      ['kod', 'R', "Kendini dengeleyen iki tekerlekli robot neden yerinde dururken bile sürekli küçük ileri-geri hareketler yapar?",
+        "Robot düşmeye başladığını nasıl hisseder?",
+        "Eğim algılayıcıları robotun devrilmeye başladığını sezer, tekerlekler de o yöne hareket edip dengeyi düzeltir. Bu geri besleme döngüsü saniyede yüzlerce kez tekrarlanır."],
+      ['kod', 'R', "Bir programda “x = x + 1” yazıyor. Matematikte bu imkânsız değil mi?",
+        "Koddaki “=” işareti matematikteki eşitlikle aynı anlamda mı?",
+        "Matematikte eşitlik, kodda ise atamadır! “x'in şimdiki değerine 1 ekle ve sonucu yine x'e koy” demektir."],
+      ['kod', 'R', "Bilgisayara “rastgele bir sayı seç” dediğimizde sayı gerçekten rastgele midir?",
+        "Bilgisayar bir formülle çalışır.",
+        "Çoğu zaman tam değildir! Bilgisayar bir başlangıç değerinden (tohum) formülle “rastgele görünen” sayılar üretir; aynı tohum aynı diziyi verir. Gerçek rastgelelik için fiziksel gürültü gibi kaynaklar kullanılır."],
+      ['kod', 'R', "Robot kol bir noktaya ulaşmak için eklemlerini ne kadar döndüreceğini nasıl hesaplar?",
+        "Hedeften geriye doğru düşün; üçgenler ve açılar işin içinde.",
+        "Geometri ve trigonometriyle! Hedef noktadan geriye doğru eklem açılarını hesaplamaya ters kinematik denir."],
+      // ---- Y
+      ['yz', 'Y', "Bir yapay zekâ modeli eğitim örneklerinde çok başarılı ama yeni sorularda başarısızsa buna ne denir?",
+        "Soruları ezberleyip konuyu anlamayan bir öğrenci düşün.",
+        "Aşırı öğrenme (ezberleme) denir! Model örnekleri ezberlemiş ama genel kuralı öğrenmemiştir."],
+      ['yz', 'Y', "Turing Testi nedir ve testi geçen bir makine gerçekten düşünüyor mudur?",
+        "1950'de bir matematikçinin önerdiği bir “taklit oyunu”.",
+        "Alan Turing'in 1950'de önerdiği bir testtir: Yazışarak konuştuğumuz makineyi insandan ayırt edemiyorsak ne demeliyiz? Testi geçmek gerçekten anladığını kanıtlamaz; bu hâlâ tartışılan bir sorudur."],
+      ['yz', 'Y', "Yapay zekâ bir videonun sahte (deepfake) olup olmadığını her zaman anlayabilir mi?",
+        "Sahte üretenler ile sahteyi yakalayanlar arasında bir yarış var.",
+        "Hayır! Sahte üreten ve sahteyi yakalayan sistemler sürekli yarış hâlindedir. En güvenilir alışkanlık, kaynağı ve bağlamı sorgulamaktır."],
+      ['yz', 'Y', "Bir yapay zekâ başvuruları geçmişteki kararlara bakarak değerlendiriyor. Nasıl haksızlık yapmış olabilir?",
+        "Geçmiş kararlar kusursuz muydu?",
+        "Geçmiş kararlarda haksızlık varsa, yapay zekâ onu da öğrenip tekrarlar! Bu yüzden verinin adil olup olmadığı denetlenmeli ve önemli kararlarda son söz insanda olmalıdır."],
+      ['yz', 'Y', "Yapay sinir ağlarındaki “nöronlar” beynimizdeki nöronların aynısı mıdır?",
+        "Yapay nöron aslında küçük bir hesaplamadır.",
+        "Hayır! Beyinden esinlenen basit matematik işlemleridir: Girdileri ağırlıklarla çarpar, toplar ve bir sonuç üretir. Gerçek nöronlar çok daha karmaşıktır."],
+      ['yz', 'Y', "Bir dil modeli bazen var olmayan bir kitabı büyük bir güvenle önerebilir. Neden?",
+        "Model “doğru” olanı mı, “olası” olanı mı üretir?",
+        "Model olası kelime dizilerini üretir; doğruluğu kendiliğinden garanti etmez! Gerçeğe benzeyen uydurma bilgiye halüsinasyon denir; önemli bilgiyi kaynağından doğrularız."],
+      ['yz', 'Y', "AlphaGo 2016'da Go oyununda dünyanın en iyi oyuncularından Lee Sedol'u yendiğinde herkes neden şaşırdı?",
+        "Go'da olası pozisyon sayısı akıl almaz büyüklüktedir.",
+        "Go'daki olası pozisyon sayısı evrendeki atom sayısından bile fazladır; hepsini hesaplamak imkânsızdır. AlphaGo insan oyunlarından ve kendi kendine oynayarak öğrendiği değerlendirmelerle kazandı."],
+      // ---- S
+      ['satranc', 'S', "Satrançta “zugzwang” ne demek?",
+        "Pas geçmek serbest olsaydı ne yapardın?",
+        "Hamle yapmak zorunda olmanın dezavantaj olduğu durum! Pas geçebilsen iyi olurdu ama her hamle durumunu kötüleştirir."],
+      ['satranc', 'S', "Bir at, tahtadaki 64 karenin her birine yalnız bir kez uğrayarak dolaşabilir mi?",
+        "Bu problemi ünlü matematikçi Euler de incelemiştir.",
+        "Evet! Buna at turu denir; Euler de bu problemi incelemiştir ve çok sayıda farklı çözümü vardır."],
+      ['satranc', 'S', "Tahtaya birbirini tehdit etmeyecek şekilde 8 vezir yerleştirilebilir mi?",
+        "Her sırada, her sütunda ve her çaprazda en fazla bir vezir olmalı.",
+        "Evet! 8 Vezir Problemi'nin 92 farklı çözümü vardır. Bu problem bilgisayar biliminde “geri izleme” algoritmasını öğretmek için çok kullanılır."],
+      ['satranc', 'S', "Satrançta olası farklı oyun sayısının evrendeki atom sayısından fazla olduğu söylenir. Doğru mu?",
+        "Claude Shannon 1950'de bir tahmin yaptı.",
+        "Tahminlere göre evet! Claude Shannon olası oyun sayısını yaklaşık 10¹²⁰ olarak tahmin etti; gözlemlenebilir evrendeki atom sayısı ise yaklaşık 10⁸⁰'dir."],
+      ['satranc', 'S', "1997'de Deep Blue, Kasparov'u yendi. Deep Blue kendi kendine öğrenerek mi kazandı?",
+        "Deep Blue saniyede milyonlarca pozisyon inceliyordu.",
+        "Çoğunlukla hayır! Deep Blue saniyede yaklaşık 200 milyon pozisyon inceleyen, uzmanların hazırladığı değerlendirme kurallarıyla çalışan bir arama makinesiydi. Kendi kendine oynayarak öğrenen sistemler (AlphaZero gibi) daha sonra geldi."],
+      ['satranc', 'S', "Şah tehdit altındayken rok yapılabilir mi? Peki şahın üzerinden geçeceği kare tehdit altındaysa?",
+        "Rokun birkaç güvenlik şartı vardır.",
+        "İkisinde de yapılamaz! Ayrıca şah ve o kale daha önce hiç oynamamış olmalı, aralarında taş bulunmamalı ve şah rokla tehdit altındaki bir kareye gitmemelidir."],
+      ['satranc', 'S', "Satrançta elli hamle kuralı nedir?",
+        "Uzun süre hiçbir şey değişmiyorsa…",
+        "Son 50 hamlede (iki tarafın da 50'şer hamlesi) hiç taş alınmamış ve hiç piyon oynanmamışsa oyunculardan biri beraberlik isteyebilir."],
+      // ---- A
+      ['mantik', 'A', "Dört arkadaş geceleyin tek fenerle dar bir köprüyü geçecek. Köprüde aynı anda en fazla 2 kişi olabilir ve fener şart. Geçiş süreleri 1, 2, 5 ve 10 dakika; iki kişi yavaş olanın hızında yürür. Hepsi en az kaç dakikada geçer?",
+        "En yavaş iki kişiyi birlikte gönder.",
+        "17 dakika! 1 ve 2 geçer (2), 1 döner (1), 5 ve 10 geçer (10), 2 döner (2), 1 ve 2 geçer (2): 2 + 1 + 10 + 2 + 2 = 17."],
+      ['mantik', 'A', "İki kapı var: Biri hazine odasına, öbürü boş odaya açılıyor. Önünde iki robot var; biri hep doğruyu, öbürü hep yanlışı söylüyor ama hangisi hangisi bilmiyorsun. Tek soru sorabilirsin. Ne sorarsın?",
+        "Soruna iki robotu birden kat.",
+        "Robotlardan birine sor: “Öbür robota hazine kapısını sorsam hangisini gösterirdi?” Hangi kapıyı gösterirse sen öbürünü seç! İki durumda da cevap yanlış kapıyı gösterir."],
+      ['mantik', 'A', "Bir çiftçi kayıkla karşıya bir köpek, bir kuzu ve bir ot balyası geçirecek. Kayığa yanında yalnız biri sığıyor. Yalnız kalırlarsa köpek kuzuyu kovalar, kuzu da otu yer. Nasıl geçirir?",
+        "Bir şeyi geri getirmek de bir hamledir.",
+        "Önce kuzuyu götürür; dönüp otu götürür ve kuzuyu geri getirir; köpeği götürür; dönüp en son kuzuyu götürür. Kilit fikir, kuzuyu bir kez geri getirmektir."],
+      ['sayi', 'A', "1, 1, 2, 3, 5, 8, 13… Sıradaki sayı ne ve bu sayılar doğada nerede görülür?",
+        "Her sayı kendinden önceki iki sayıyla ilgili.",
+        "21! Her sayı önceki iki sayının toplamıdır (Fibonacci dizisi). Ayçiçeğinin tohum sarmallarında ve kozalak pullarındaki sarmal sayılarında bu sayılara sıkça rastlanır."],
+      ['sayi', 'A', "Bir sınıfta 23 kişi var. İkisinin aynı gün doğmuş olma olasılığı sence yüzde kaçtır?",
+        "Kişileri değil, oluşabilecek ikilileri say.",
+        "Yaklaşık %50! 23 kişiden 253 farklı ikili oluşur; bu yüzden olasılık sanılandan çok yüksektir. Buna Doğum Günü Paradoksu denir."],
+      ['sayi', 'A', "Bir mağaza önce fiyatı %20 artırıyor, sonra yeni fiyattan %20 indirim yapıyor. Fiyat eski hâline döner mi?",
+        "100 TL ile dene.",
+        "Hayır, %4 daha ucuz olur! 100 TL → 120 TL → 96 TL. Çünkü indirim, artık daha büyük bir sayının %20'sidir."],
+      ['mantik', 'A', "Üç kutudan birinde ödül var. Bir kutu seçtin; ödülün yerini bilen sunucu, her zaman yaptığı gibi kalan kutulardan boş olan birini açtı. Seçimini değiştirmeli misin?",
+        "İlk seçiminin doğru olma şansı kaçtı?",
+        "Değiştirmelisin! İlk seçiminin doğru olma şansı 1/3'tür ve öyle kalır; değiştirirsen kazanma şansın 2/3 olur. Buna Monty Hall Problemi denir."],
+      // ---- genel
+      ['bilim', 'genel', "Bulutlar neden beyaz, yağmur bulutları neden gri görünür?",
+        "Kalın bir bulut ışığı ne kadar geçirir?",
+        "Bulut damlacıkları bütün renkleri yaklaşık eşit saçtığı için beyaz görünür. Kalın yağmur bulutları ise ışığın çoğunu geçirmez; alttan bakınca gri görünür."],
+      ['bilim', 'genel', "Mikrodalga fırın yemeği nasıl ısıtır?",
+        "Yemeğin içinde bol miktarda su molekülü var.",
+        "Mikrodalgalar yemekteki su moleküllerini hızla ileri geri döndürür. Moleküllerin bu hareketi çevrelerine aktarılınca yemek ısınır."],
+      ['bilim', 'genel', "Düşen bir elma Dünya'yı çeker mi?",
+        "Kütleçekimi tek yönlü müdür?",
+        "Evet! Kütleçekimi karşılıklıdır; elma Dünya'yı, Dünya'nın onu çektiği kuvvetle aynı büyüklükte çeker. Ama Dünya'nın kütlesi devasa olduğu için onun hareketi ölçülemeyecek kadar küçüktür."],
+      ['bilim', 'genel', "Çin Seddi uzaydan çıplak gözle görünür mü?",
+        "Sed çok uzun ama ne kadar geniş?",
+        "Hayır, bu yaygın bir yanlış inanıştır! Sed çok uzun ama dar ve rengi çevresine benzer; alçak yörüngeden bile çıplak gözle neredeyse seçilemez, Ay'dan ise kesinlikle görünmez."],
+      ['bilim', 'genel', "Işık yılı bir zaman birimi midir?",
+        "Işık bir yılda ne yapar?",
+        "Hayır, uzaklık birimidir! Işığın bir yılda gittiği yoldur: yaklaşık 9,46 trilyon kilometre."],
+      ['bilim', 'genel', "Mars neden kırmızımsı görünür?",
+        "Paslanmış bir demiri düşün.",
+        "Yüzeyindeki toz ve kayalarda bol miktarda demir oksit, yani pas vardır!"],
+      ['bilim', 'genel', "Uyurken beynimiz tamamen kapanır mı?",
+        "Uyurken rüya görürüz, değil mi?",
+        "Hayır! Uykuda beyin çalışmaya devam eder ve gün içinde öğrendiklerimizi pekiştirmeye yardım eder. Bu yüzden düzenli uyku öğrenmenin bir parçasıdır."],
+      ['bilim', 'genel', "Kışın aynı sıcaklıktaki metal parmaklık, tahta banktan neden daha soğuk hissettirir?",
+        "Metal ısıyı iyi mi iletir, kötü mü?",
+        "İkisi aynı sıcaklıktadır! Ama metal ısıyı çok iyi iletir ve elimizden ısıyı hızla çeker; tahta yavaş iletir. Biz sıcaklığı değil, ısı kaybının hızını hissederiz."],
+      ['mantik', 'genel', "“Bu cümle yanlıştır.” Bu cümle doğru mu, yanlış mı?",
+        "Doğru olduğunu varsay ve ne olduğuna bak.",
+        "İkisi de olamaz! Doğruysa yanlış olur, yanlışsa doğru olur. Buna Yalancı Paradoksu denir ve mantıkçıları binlerce yıldır düşündürür."],
+      ['mantik', 'genel', "Bir robot, kendi pilini kendisi değiştirmeyen bütün robotların ve yalnız onların pilini değiştiriyor. Bu robotun pilini kim değiştirir?",
+        "Kendi pilini değiştirdiğini ve değiştirmediğini ayrı ayrı varsay.",
+        "Çözümü yok! Kendi pilini değiştirirse kurala aykırı olur; değiştirmezse kurala göre değiştirmesi gerekir. Bu, Russell'ın Berber Paradoksu'nun uyarlamasıdır: Böyle bir robot var olamaz."],
+      ['sayi', 'genel', "Saat 3:15'te akrep ile yelkovan arasındaki açı kaç derecedir?",
+        "Yelkovan 3'ün üstünde; akrep o sırada nerede?",
+        "0 değil, 7,5 derece! Akrep çeyrek saatte iki sayı arasının dörtte birini yürür: 30° × ¼ = 7,5°."],
+      ['sayi', 'genel', "0,999… (sonsuza kadar 9) ile 1 birbirine eşit midir?",
+        "1/3'ü ondalık olarak yaz ve 3 ile çarp.",
+        "Evet, tam olarak eşittir! 1/3 = 0,333… ise 3 ile çarpınca 3/3 = 0,999… olur; 3/3 de 1'dir."],
+      ['sayi', 'genel', "0,1 mm kalınlığındaki bir kâğıdı 42 kez ikiye katlayabilseydik kalınlığı ne olurdu?",
+        "Her katlamada kalınlık iki katına çıkar: 0,1 mm × 2⁴².",
+        "Yaklaşık 440.000 km, yani Ay'a kadar uzanırdı! Ay ortalama 384.000 km uzaktadır. Gerçekte bir kâğıdı 7–8 kereden fazla katlamak çok zordur."],
+      ['gozlem', 'genel', "Açık bir kitapta tek numaralı sayfalar neden hep sağdadır?",
+        "Kitabın 1. sayfası hangi tarafta başlar?",
+        "Soldan sağa okunan kitaplarda 1. sayfa sağda başlar; her yaprağın ön yüzü tek, arka yüzü çift numaralıdır. Bu yüzden açık kitapta tekler sağda, çiftler soldadır."],
+      ['bilim', 'genel', "Ses havada saniyede yaklaşık 340 metre gider. Şimşekten 3 saniye sonra gök gürültüsü duyulursa şimşek ne kadar uzaktadır?",
+        "Işık neredeyse anında gelir; geçen süre sesin yolculuğudur.",
+        "Yaklaşık 1 kilometre! 340 × 3 = 1020 metre."],
+      ['mantik', 'genel', "Bir adada hep doğru söyleyen ve hep yalan söyleyen robotlar var. A robotu “İkimiz de yalancıyız.” diyor. A ve B nasıl robotlar?",
+        "A doğru söyleyen bir robot olabilir mi?",
+        "A yalancı, B dürüst! A dürüst olsaydı kendine yalancı demezdi. Demek ki A yalancı ve söylediği yanlış; ikisi birden yalancı değil, o hâlde B dürüst."],
+      ['yanal', 'genel', "Türkçe sözlükte her zaman “yanlış” yazılan kelime hangisidir?",
+        "Soruyu kelimesi kelimesine oku.",
+        "“Yanlış” kelimesi! Sözlükte her zaman “yanlış” diye yazılır."]
+    ]
+  };
+
+  var ONEK = { ana: 'ana', '12': 's12_', '34': 's34_', '56': 's56_', '78': 's78_' };
+  var bantlar = {};
+  Object.keys(HAM).forEach(function (bant) {
+    bantlar[bant] = HAM[bant].map(function (r, n) {
+      var no = n + 1;
+      return { id: ONEK[bant] + (no < 10 ? '0' : '') + no, s: r[2], i: r[3], c: r[4], t: r[0], d: r[1] };
+    });
+  });
+
+  window.MERAK_KAPISI = { surum: 1, bantlar: bantlar };
+})();
+
+</script>
+<script id="merakKapisiUI">
+/* ==========================================================
+   🚪 MERAK KAPISI — ders başı merak sorusu (Barış Öğretmen, 29 Kasım 2026)
+   Ders Saati · Ders Programım · Ders Planı ÜÇÜNDE AYNI kod.
+   Veri: window.MERAK_KAPISI (5 kademe × 45 soru). Kayıt: localStorage 'dk_merak'
+   {kul:{g4:[id…]}, gun:{'g4|2026-11-29':{id,T,soruldu,cls}}} — aynı sınıfa aynı soru tekrar çıkmaz.
+   ========================================================== */
+(function(){
+  if(window.MERAK_UI) return;
+  var KEY='dk_merak';
+  function oku(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'); if(v&&v.kul&&v.gun) return v; }catch(e){} return {kul:{},gun:{}}; }
+  function yaz(v){ try{ var g=v.gun, ks=Object.keys(g).sort(); while(ks.length>400){ delete g[ks.shift()]; } localStorage.setItem(KEY,JSON.stringify(v)); }catch(e){} }
+  function bugun(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function band(gi){ gi=+gi||0; return gi<=0?'ana':gi<=2?'12':gi<=4?'34':gi<=6?'56':'78'; }
+  var TMAP={robokod:'R',robotik:'R',kodlama:'R',yz:'Y',yapayzeka:'Y',satranc:'S',akil:'A',kocluk:'K',R:'R',Y:'Y',S:'S',A:'A',K:'K'};
+  var TUR={yanal:'🔄 Ters köşe',mantik:'🧩 Mantık',sayi:'🔢 Sayı',bilim:'🔬 Bilim',gozlem:'👀 Gözlem',kod:'🤖 Kod',yz:'🧠 Yapay zekâ',satranc:'♟️ Satranç'};
+  function liste(gi){ var M=window.MERAK_KAPISI; return (M&&M.bantlar&&M.bantlar[band(gi)])||[]; }
+  function gk(gi,tarih){ return 'g'+Math.max(0,Math.min(8,+gi||0))+'|'+(tarih||bugun()); }
+  function bul(gi,id){ var L=liste(gi); for(var i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
+  /* o sınıfın o günkü sorusu (yoksa yeni seçer). yeni=true → başka soru */
+  function sec(gi,T,tarih,yeni){
+    var L=liste(gi); if(!L.length) return null;
+    var st=oku(), k='g'+Math.max(0,Math.min(8,+gi||0)), g=gk(gi,tarih), eski=st.gun[g];
+    if(!yeni&&eski){ var x0=bul(gi,eski.id); if(x0) return x0; }
+    var t=TMAP[T]||'genel', kul=st.kul[k]||[];
+    var uy=function(q){ return kul.indexOf(q.id)<0 && (!eski||q.id!==eski.id); };
+    var aday=L.filter(function(q){ return uy(q)&&q.d===t; });
+    var genel=L.filter(function(q){ return uy(q)&&q.d==='genel'; });
+    if(!aday.length||(genel.length&&Math.random()<0.4)) aday=aday.concat(genel);
+    if(!aday.length) aday=L.filter(uy);
+    if(!aday.length){ kul=[]; aday=L.filter(function(q){ return !eski||q.id!==eski.id; }); }
+    var x=aday[Math.floor(Math.random()*aday.length)]||L[0];
+    kul.push(x.id); st.kul[k]=kul.slice(-300);
+    st.gun[g]={id:x.id,T:t,soruldu:(eski&&eski.soruldu)||0,cls:(eski&&eski.cls)||''};
+    yaz(st); return x;
+  }
+  function soruldu(gi,cls,tarih){ var st=oku(), g=gk(gi,tarih); if(!st.gun[g]) return; st.gun[g].soruldu=Date.now(); if(cls) st.gun[g].cls=cls; yaz(st); }
+  function sorulan(gi,tarih){ var st=oku(), e=st.gun[gk(gi,tarih)]; if(!e||!e.soruldu) return null; return bul(gi,e.id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function veliSatir(gi,tarih){ var q=sorulan(gi,tarih); if(!q) return ''; return '🚪 Derse şu merak sorusuyla başladık: “'+q.s+'” — Akşam çocuğunuza sorup cevabını ondan dinleyebilirsiniz 😊'; }
+  function css(){ if(document.getElementById('mk-css')) return; var s=document.createElement('style'); s.id='mk-css';
+    s.textContent=
+    '.mk-kutu{margin:10px 0;border-radius:18px;padding:12px 14px;background:linear-gradient(135deg,#fff7d6,#ffe8f3);border:2px solid #f9a8d4;color:#3b1d3a;font-family:Nunito,system-ui,sans-serif;text-align:left}'+
+    '.mk-kutu .mk-ust{font-weight:900;font-size:14px;color:#9d174d;display:flex;gap:6px;align-items:center;flex-wrap:wrap}'+
+    '.mk-kutu .mk-tur{font-size:12px;background:#fff;border-radius:999px;padding:1px 8px;color:#7c3aed;font-weight:800}'+
+    '.mk-kutu .mk-s{font-size:17px;font-weight:800;line-height:1.4;margin:6px 0 8px}'+
+    '.mk-kutu .mk-dug{display:flex;gap:8px;flex-wrap:wrap}'+
+    '.mk-b{border:0;border-radius:999px;padding:9px 14px;font:900 14px Nunito,system-ui,sans-serif;cursor:pointer;background:#fff;color:#9d174d;box-shadow:0 2px 0 #f9a8d4}'+
+    '.mk-b.ana{background:linear-gradient(90deg,#db2777,#7c3aed);color:#fff;box-shadow:0 3px 0 #6d28d9}'+
+    '.mk-kutu details{margin-top:8px;font-size:14px}.mk-kutu summary{cursor:pointer;font-weight:900;color:#7c3aed}'+
+    '.mk-ortu{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(ellipse at 50% 30%,#4c1d95,#160a2e 75%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 4vw;font-family:Nunito,system-ui,sans-serif;text-align:center;overflow:auto}'+
+    '.mk-ortu .mk-kapi{font-size:min(9vh,80px);animation:mkKapi 1.2s ease-out}'+
+    '@keyframes mkKapi{0%{transform:scale(.3) rotate(-20deg);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1)}}'+
+    '.mk-ortu .mk-bas{font-weight:900;font-size:min(3.4vh,30px);color:#fde68a;letter-spacing:.02em}'+
+    '.mk-ortu .mk-soru{font-weight:900;font-size:max(20px,min(6vh,4.2vw,58px));line-height:1.3;max-width:1300px;margin:2vh 0;text-shadow:0 3px 18px rgba(0,0,0,.4)}'+
+    '.mk-ortu .mk-say{width:min(16vh,130px);height:min(16vh,130px);border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:min(5vh,44px);background:conic-gradient(#facc15 var(--p,100%),rgba(255,255,255,.12) 0);margin:1vh auto;position:relative}'+
+    '.mk-ortu .mk-say::before{content:"";position:absolute;inset:10px;border-radius:50%;background:#2e1065}.mk-ortu .mk-say span{position:relative}'+
+    '.mk-ortu .mk-alt{font-size:min(2.4vh,20px);opacity:.85;font-weight:800}'+
+    '.mk-ortu .mk-ip,.mk-ortu .mk-cev{max-width:1200px;margin:1.2vh auto;border-radius:22px;padding:1.6vh 2vw;font-weight:900;font-size:max(16px,min(3.8vh,3vw,36px));line-height:1.35;display:none}'+
+    '.mk-ortu .mk-ip{background:rgba(250,204,21,.18);border:3px solid #facc15;color:#fef9c3}'+
+    '.mk-ortu .mk-cev{background:rgba(34,197,94,.2);border:3px solid #4ade80;color:#dcfce7;animation:mkKapi .6s}'+
+    '.mk-ortu .mk-dg{display:flex;gap:1.2vw;flex-wrap:wrap;justify-content:center;margin-top:2vh}'+
+    '.mk-ortu .mk-dg button{border:0;border-radius:999px;padding:1.6vh 2.4vw;min-height:56px;font:900 min(3vh,26px) Nunito,system-ui,sans-serif;cursor:pointer;color:#1f1147;background:#fde68a;box-shadow:0 5px 0 #b45309}'+
+    '.mk-ortu .mk-dg button.y{background:#86efac;box-shadow:0 5px 0 #15803d}.mk-ortu .mk-dg button.g{background:rgba(255,255,255,.18);color:#fff;box-shadow:none}'+
+    '.mk-ortu .mk-kp{position:fixed;top:14px;right:16px;border:0;border-radius:999px;width:56px;height:56px;font-size:26px;background:rgba(255,255,255,.15);color:#fff;cursor:pointer}';
+    document.head.appendChild(s); }
+  function tur(q){ return TUR[q&&q.t]||'🚪 Merak'; }
+  function kutuHTML(q,gi){ if(!q) return ''; css();
+    return '<div class="mk-kutu" data-mk-gi="'+(+gi||0)+'"><div class="mk-ust">🚪 Merak Kapısı <span class="mk-tur">'+esc(tur(q))+'</span><span style="font-weight:700;color:#6b7280">· derse bu soruyla başla (1–3 dk)</span></div>'+
+      '<div class="mk-s">'+esc(q.s)+'</div><div class="mk-dug"><button class="mk-b ana" data-mk="tahta">📺 Tahtada sor</button><button class="mk-b" data-mk="yeni">🔄 Başka soru</button></div>'+
+      '<details><summary>💡 İpucu ve cevap (yalnız sen)</summary><div style="margin-top:6px">💡 '+esc(q.i)+'</div><div style="margin-top:6px">🔓 '+esc(q.c)+'</div></details></div>'; }
+  /* kutudaki düğmeleri bağla: o.T ders türü, o.cls sınıf adı, o.yenile() kutuyu yeniden çiz */
+  function bagla(kok,o){ o=o||{}; if(!kok) return; var k=kok.querySelector('.mk-kutu'); if(!k||k._mk) return; k._mk=1; var gi=+k.getAttribute('data-mk-gi')||0;
+    k.addEventListener('click',function(ev){ var b=ev.target.closest&&ev.target.closest('[data-mk]'); if(!b) return; ev.stopPropagation(); ev.preventDefault();
+      if(b.getAttribute('data-mk')==='tahta'){ var q=sec(gi,o.T); tahta(q,{gi:gi,T:o.T,cls:o.cls,yenile:o.yenile}); }
+      else { sec(gi,o.T,null,true); if(o.yenile) o.yenile(); } },true); }
+  var acik=null;
+  function tahta(q,o){ o=o||{}; if(!q) return; css(); if(acik) try{ acik.kapat(); }catch(e){}
+    var gi=+o.gi||0, sure=gi<=0?45:(gi<=4?60:90), kalan=sure, zam=null;
+    soruldu(gi,o.cls||'');
+    var d=document.createElement('div'); d.className='mk-ortu'; d.setAttribute('role','dialog');
+    d.innerHTML='<button class="mk-kp" data-k title="Kapat (Esc)">✕</button><div class="mk-kapi">🚪</div><div class="mk-bas">MERAK KAPISI · '+esc(tur(q))+'</div>'+
+      '<div class="mk-soru">'+esc(q.s)+'</div><div class="mk-say"><span data-n>'+kalan+'</span></div><div class="mk-alt" data-a>🤔 Düşünme zamanı — cevabı fısıldamak yok, önce herkes düşünsün!</div>'+
+      '<div class="mk-ip" data-ip>💡 '+esc(q.i)+'</div><div class="mk-cev" data-cv>🔓 '+esc(q.c)+'</div>'+
+      '<div class="mk-dg"><button data-i>💡 İpucu</button><button class="y" data-c>🔓 Cevabı göster</button><button class="g" data-y>🔄 Başka soru</button><button class="g" data-k>▶ Derse geç</button></div>';
+    function kapat(){ try{ clearInterval(zam); }catch(e){} document.removeEventListener('keydown',tus,true); d.remove(); acik=null; try{ if(o.yenile) o.yenile(); }catch(e){} }
+    function tus(e){ if(e.key==='Escape'){ e.stopPropagation(); kapat(); } }
+    d.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=kapat; });
+    d.querySelector('[data-i]').onclick=function(){ d.querySelector('[data-ip]').style.display='block'; };
+    d.querySelector('[data-c]').onclick=function(){ d.querySelector('[data-cv]').style.display='block'; try{ clearInterval(zam); }catch(e){} d.querySelector('[data-a]').textContent='👏 Kim bulmuştu? Kim başka bir cevap düşündü?'; };
+    d.querySelector('[data-y]').onclick=function(){ var y=sec(gi,o.T,null,true); kapat(); tahta(y,o); };
+    document.addEventListener('keydown',tus,true); document.body.appendChild(d);
+    zam=setInterval(function(){ if(!d.isConnected){ clearInterval(zam); return; } kalan--; var n=d.querySelector('[data-n]'); if(n) n.textContent=Math.max(0,kalan); d.querySelector('.mk-say').style.setProperty('--p',Math.max(0,kalan/sure*100)+'%');
+      if(kalan<=0){ clearInterval(zam); d.querySelector('[data-a]').textContent='⏰ Süre doldu! Fikirleri dinleyelim — sonra 💡 ipucu ya da 🔓 cevap.'; } },1000);
+    acik={kapat:kapat}; }
+  window.MERAK_UI={surum:1,band:band,sec:sec,soruldu:soruldu,sorulan:sorulan,veliSatir:veliSatir,kutuHTML:kutuHTML,bagla:bagla,tahta:tahta,bugun:bugun};
+})();
+
+</script>
+<script id="dpMerak16">
+/* ===== Sürüm 16: 🚪 MERAK KAPISI ders penceresinde + 🏰 Akıl Sarayı ve yeni akıl oyunları Araç Kütüphanesi’nde (Barış, 29 Kasım 2026) ===== */
+(function(){
+  /* 🏰 Akıl Sarayı: her kademeye kendi sürümü (anaokulu dahil) — sitedeki çalışma, ?sinif= ile seviyesi açılır */
+  try{ var S='https://baris-ogretmen.github.io/site-1/akil-sarayi.html?sinif=';
+    var A={akilsaray_ana:['0','Anaokulu: 3–5 eşyayı resimli odalara yerleştir, sonra odaları gezerek hatırla.','5-6 yaş'],
+      akilsaray_12:['1','1–2. sınıf: eşyaları evin odalarına yerleştirip sırayla hatırlama.','6-8 yaş'],
+      akilsaray_34:['3','3–4. sınıf: kapıdan başlayan oda yolu; sırayla 7+ şeyi hatırlama.','8-10 yaş'],
+      akilsaray_56:['5','5–6. sınıf: yer yöntemi + sayı-şekil sistemi; ders konularını saraya yerleştirme.','10-12 yaş'],
+      akilsaray_78:['7','7–8. sınıf: kendi sarayını kur; soyut kavramlar, tersten hatırlama, sınav konuları.','12-14 yaş']};
+    Object.keys(A).forEach(function(k){ if(!ARACLAR[k]) ARACLAR[k]={ad:'Akıl Sarayı (Barış Öğretmen)',url:S+A[k][0],ik:'🏰',ders:'akil',yas:A[k][2],tur:'Hafıza',desc:A[k][1]+' Yer yöntemi, hatırlamaya yardım eden eski bir tekniktir.'}; });
+    var E={ana:'akilsaray_ana','12':'akilsaray_12','34':'akilsaray_34','56':'akilsaray_56','78':'akilsaray_78'};
+    Object.keys(E).forEach(function(lv){ var d=DUZEY_ARAC[lv]; if(d&&Array.isArray(d.akil)&&d.akil.indexOf(E[lv])<0) d.akil.unshift(E[lv]); });
+  }catch(e){}
+  if(!window.MERAK_UI||typeof seansAc!=='function') return; var M=window.MERAK_UI;
+  function kutu(mg,tid,gi){ var e=mg.querySelector('.mk-kutu'); if(e) e.remove(); var q=M.sec(gi,tid); if(!q) return; var w=document.createElement('div'); w.innerHTML=M.kutuHTML(q,gi); mg.insertBefore(w.firstChild,mg.firstChild);
+    M.bagla(mg,{T:tid,cls:'',yenile:function(){ kutu(mg,tid,gi); }}); }
+  var _seansAcMk=seansAc;
+  seansAc=function(tid,i){ var r=_seansAcMk.apply(this,arguments); try{ var m=document.getElementById('haftaModalIc'), mg=m&&(m.querySelector('.mgov')||m); if(mg&&!mg.querySelector('.mk-kutu')&&tid!=='kocluk') kutu(mg,tid,ST.gradeIdx); }catch(e){} return r; };
+})();
+try{ APP.onceki={surum:'15',satir:8337,kb:1229}; APP.surum='16'; APP.tarih='30.11.2026'; APP.satir=9267; APP.kb=1316;
+  APP.yenilikler.unshift('☁️ Sen açmasan da: ders günü hatırlatması artık GitHub sunucusunda her okul günü kendiliğinden hazırlanır, 19:00’da velilere gider; hazır olunca ve gidince sana bildirim gelir (bu sayfa ayarlarını buluta yedekler — yoklama, öğrenci adı, şifre ve anahtar ASLA gitmez)','🚪 Merak Kapısı: ders penceresinin en üstünde o sınıfa uygun merak sorusu (5 kademe × 45 soru) — 📺 Tahtada sor, 🔄 Başka soru, 💡 ipucu/cevap','🏰 Akıl Sarayı her kademeye (anaokulu dahil) Araç Kütüphanesi’nde, Akıl-Zekâ derslerinde ilk sırada');
+  ZSTD_SURUM='16'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='16'; }catch(e){}
+</script>
 </body>
 </html>
