@@ -7058,6 +7058,33 @@ function goc2(){ var bayrak=null; try{ bayrak=localStorage.getItem(GOC2); }catch
   metaYaz({t:degisti?Math.max(GOC2_T,((m&&m.t)||0)+1):Math.max(GOC2_T,(m&&m.t)||0),imza:imza(yerel()||yeni)});
   try{ localStorage.setItem(GOC2,'1'); }catch(e){} }
 
+/* ---- 03.12.2026: YENİ PROGRAM (Word: “03.12.2026 ders programı”) — 5 günün tamamı (bir kez; ders adları korunur) ----
+   Değişenler: Pzt 3. ders +5A · Salı 2. ders Ana Sınıfı B (6. dersten) · Salı 6. ders boş · Salı 7. ders 1A (Cuma 8’den) · Salı 8. ders 5A · Cuma 8. ders boş
+   Taşınan dersin adı eski yerinden gelir (5A Pzt 3 ← Salı 7 · 1A Salı 7 ← Cuma 8). */
+var GOC3='dk_prog_goc_20261203', GOC3_T=Date.UTC(2026,11,6,9,0,0);   /* 06.12.2026 12:00 (Türkiye) */
+var YENI3=[
+  ['','4A','5A','6A','2A','2A','1A','1A'],
+  ['','Ana Sınıfı B','5A','2A','3A','','1A','5A'],
+  ['','4A','4A','3A','3A','','7A','7A'],
+  ['','','','','','','6A','6A'],
+  ['','Ana Sınıfı A','8A','8A','','','','']];
+var KAYNAK3={'0,2':[1,6],'1,1':[1,5],'1,6':[4,7]};   /* yeni hücre ← eski [gün,ders] */
+function goc3(){ var bayrak=null; try{ bayrak=localStorage.getItem(GOC3); }catch(e){ return; } if(bayrak) return;
+  try{ if(!localStorage.getItem(GOC2)) localStorage.setItem(GOC2,'1'); }catch(e){}
+  var p=yerel(), periods=(p&&p.periods&&p.periods.length===8)?p.periods:VARS_SAAT, g0=p?kopya(p.grid):[], g=[], degisti=!p;
+  function bul(c,d){ for(var a=0;a<6;a++){ var dd=a===0?d:a-1; if(a>0&&dd===d) continue; var r=g0[dd]||[]; for(var i=0;i<r.length;i++){ var x=r[i]; if(x&&x.c===c) return kopya(x); } } return null; }
+  for(var d=0;d<5;d++){ var r=[], eski=g0[d]||[];
+    for(var i=0;i<periods.length;i++){ var ad=YENI3[d][i]||'', x=eski[i];
+      if(!ad){ r.push(null); continue; }
+      var a=sbAyir(ad), k=KAYNAK3[d+','+i], kx=k?((g0[k[0]]||[])[k[1]]):null, y;
+      if(kx&&kx.c===a.c) y=kopya(kx); else if(x&&x.c===a.c) y=kopya(x); else y=bul(a.c,d)||{c:a.c,s:SUBJ};
+      if(a.sb) y.sb=a.sb; else delete y.sb; r.push(y); }
+    if(kanon(r)!==kanon(g0[d])) degisti=true; g.push(r); }
+  var yeni={grid:g,periods:periods,ov:(p&&p.ov)||{}};
+  var m=metaOku(); if(degisti) uygula(yeni);
+  metaYaz({t:degisti?Math.max(GOC3_T,((m&&m.t)||0)+1):Math.max(GOC3_T,(m&&m.t)||0),imza:imza(yerel()||yeni)});
+  try{ localStorage.setItem(GOC3,'1'); }catch(e){} }
+
 /* ---- bulut ---- */
 async function baglan(){ if(K.fb) return K.fb; var V='https://www.gstatic.com/firebasejs/11.0.1/';
   var A=await import(V+'firebase-app.js'), F=await import(V+'firebase-firestore.js'), Au=await import(V+'firebase-auth.js');
@@ -7105,7 +7132,7 @@ async function dinle(){ if(K.dinliyor) return; try{ var fb=await baglan(); K.din
   }catch(e){ K.dinliyor=false; } }
 async function yokla(){ if(navigator.onLine===false) return; try{ var fb=await baglan(), sn=await fb.F.getDoc(fb.ref); karar(sn.exists()?sn.data():null); }catch(e){} if(!K.dinliyor) dinle(); }
 
-function basla(){ goc(); goc2();
+function basla(){ goc(); goc2(); goc3();
   setInterval(function(){ try{ yerelYakala(); }catch(e){} },2000);
   window.addEventListener('storage',function(e){ if(e.key===KEY) setTimeout(yerelYakala,50); });
   window.addEventListener('online',yokla);
@@ -7313,7 +7340,7 @@ function otoBugunBitti(n){ var dk=n.getHours()*60+n.getMinutes(), bugun=new Date
 function otoHedef(simdi){ var n=simdi||new Date(), dk=n.getHours()*60+n.getMinutes(); var bugun=new Date(n); bugun.setHours(12,0,0,0);
   var bs=otoKapali(bugun)?[]:otoGunSaatleri(bugun), bk=hpTarihKey(bugun);
   /* 1) Sabah telafisi: bugünün hatırlatması gitmemişse — en geç 08:30 ve ilk derse 30+ dk varken (çocuk evden çıkmadan) */
-  if(otoSiniflar(bugun).length&&!otoGonderildi(bk)&&!otoAtlandi('hat_'+bk)){ var ilk=bs.length?Math.min.apply(null,bs.map(function(x){ return x[0]; })):9*60+30; if(dk<=Math.min(ilk-30,8*60+30)) return {d:bugun,key:bk,bugun:true}; }
+  if(otoSiniflar(bugun).length&&!otoGonderildi(bk)&&!otoAtlandi('hat_'+bk)){ var ilk=bs.length?Math.min.apply(null,bs.map(function(x){ return x[0]; })):9*60+30; if(dk>=5*60+30&&dk<=Math.min(ilk-30,8*60+30)) return {d:bugun,key:bk,bugun:true}; /* gece yarısı gitmesin: 05:30’dan önce telafi yok */ }
   /* 2) Sıradaki ders günü: bugünün dersleri bittiyse (ders yoksa 15:00’ten sonra) */
   if(!otoBugunBitti(n)) return null;
   var ara=false; for(var i=1;i<=4;i++){ var d=new Date(bugun); d.setDate(d.getDate()+i); if(!otoSiniflar(d).length){ var g=d.getDay(); if(g>=1&&g<=5&&!otoKapali(d)) ara=true; continue; } if(ara) return null; /* arada okul günü var: bir gün önce hazırlanır */ var k=hpTarihKey(d); return (otoGonderildi(k)||otoAtlandi('hat_'+k))?null:{d:d,key:k,bugun:false}; }
@@ -8069,7 +8096,7 @@ setTimeout(function(){ try{ DKM.ac().then(function(db){ var t=db.transaction('v'
    Ders bitince (tahtada Ders Planı arka planda bakar; telefonda açmak da yeter) yarının hatırlatmasını hazırlar ve Değişim'e “19:00’da yayınlanacak” diye koyar.
    Veliler 19:00’dan önce görmez (Değişim Sürüm 82: yayin alanı). Barış’a hemen bildirim gider: “19:00’da şu sınıflara gidecek — durdurmak için dokun”.
    Metin şablondan (Barış’ın planı + konu adları) üretilir; yapay zekâ yazmaz → uygunsuz içerik çıkma ihtimali yok. Haftalık özet yine onayla gider. */
-var OTO_SAAT=19;
+var OTO_SAAT=18, OTO_DK=45, OTO_SAAT_Y='18:45';   /* velilere açılış: ders gününden önceki akşam 18:45 (Barış: 18:40–19:00 arası olur) */
 /* Resmî tatiller + MEB 2026-2027 takvimi (hafta içi günler): bu günler için hatırlatma hazırlanmaz/gönderilmez. Kar tatili gibi ani kapanışlar: “🌨️ Okul kapalı” (dk_tatil) */
 var OTO_RESMI={'2027-01-01':'Yılbaşı','2027-04-23':'23 Nisan','2027-05-17':'Kurban Bayramı','2027-05-18':'Kurban Bayramı','2027-05-19':'Kurban Bayramı · 19 Mayıs'};
 var OTO_ARALIK=[['2026-11-16','2026-11-20','1. dönem ara tatili'],['2027-01-25','2027-02-05','Yarıyıl tatili'],['2027-03-08','2027-03-12','2. dönem ara tatili · Ramazan Bayramı'],['2027-06-26','2027-09-12','Yaz tatili']];
@@ -8089,14 +8116,14 @@ window.otoOkulKapali=async function(key){ if(!window.confirm(new Date(key+'T12:0
 setTimeout(function(){ try{ var t=LS.get('dk_tatil',[])||[]; (LS.get('dk_oto_tam_gunluk',[])||[]).forEach(function(x){ if(!x.iptal&&x.yayin>Date.now()-86400000&&(t.indexOf(x.key)>=0||otoTatilAdi(new Date(x.key+'T12:00')))) otoHatIptal(x.key,true); }); }catch(e){} },9000);
 
 function otoTamMi(){ var a=otoAyar(); return !!(a&&a.acik&&a.tam!==false); }
-function otoTamAyar(on){ var a=otoAyar()||{acik:true,haric:[]}; a.tam=!!on; if(on) a.acik=true; otoAyarYaz(a); try{ toast(on?'⚡ Tam otomatik açık — her akşam '+OTO_SAAT+':00’da ders günü hatırlatması kendiliğinden gider, sana bildirim gelir':'Tam otomatik kapalı — yine onayına sunacağım','ok',5000); }catch(e){} otoKartYenile(); }
+function otoTamAyar(on){ var a=otoAyar()||{acik:true,haric:[]}; a.tam=!!on; if(on) a.acik=true; otoAyarYaz(a); try{ toast(on?'⚡ Tam otomatik açık — her akşam '+OTO_SAAT_Y+'’da ders günü hatırlatması kendiliğinden gider, sana bildirim gelir':'Tam otomatik kapalı — yine onayına sunacağım','ok',5000); }catch(e){} otoKartYenile(); }
 function otoMetinGuvenli(m){ m=String(m||''); if(m.length<40||m.length>3000) return false; if(/undefined|null|NaN|\[object/i.test(m)) return false; return true; }
 async function otoTamGonder(b){ var kil=+(LS.get('dk_oto_tam_kilit',0)||0); if(Date.now()-kil<90000) return 'mesgul'; LS.set('dk_oto_tam_kilit',Date.now());
   try{ var z=await otoZatenGiden(b.d), adlar=b.sinif.filter(function(s){ if(!otoMetinGuvenli(s.metin)) return false; var okul=ekoSinifEsle(s.gi,z.okulS); return !(okul.length&&okul.every(function(x){ return z.giden[x]; })); }).map(function(s){ return s.ad; });
     if(!adlar.length){ otoIsaretle(b.key,b.d); return 'zaten'; }
-    var n=new Date(), y=new Date(b.d); y.setDate(y.getDate()-1); y.setHours(OTO_SAAT,0,0,0); var gelecek=(!b.bugun&&n<y); window.DK_YAYIN=gelecek?y.getTime():0; window.DK_HATGUN=b.key;
+    var n=new Date(), y=new Date(b.d); y.setDate(y.getDate()-1); y.setHours(OTO_SAAT,OTO_DK,0,0); var gelecek=(!b.bugun&&n<y); window.DK_YAYIN=gelecek?y.getTime():0; window.DK_HATGUN=b.key;
     var r; try{ r=await otoHatGonder(b,adlar); } finally{ window.DK_YAYIN=0; window.DK_HATGUN=''; }
-    if(r==='gonderildi'){ var saat=gelecek?(y.toDateString()===n.toDateString()?'bu akşam ':y.toLocaleDateString('tr-TR',{weekday:'long'})+' akşamı ')+OTO_SAAT+':00’da':'şimdi'; otoPush('✅ Ders günü hatırlatması hazır',(b.bugun?'Bugün':otoGunYazi(b.d))+' için → '+adlar.join(', ')+' · velilere '+saat+' otomatik gidecek. Durdurmak/düzeltmek için dokun → Gönderdiklerim.');
+    if(r==='gonderildi'){ var saat=gelecek?(y.toDateString()===n.toDateString()?'bu akşam ':y.toLocaleDateString('tr-TR',{weekday:'long'})+' akşamı ')+OTO_SAAT_Y+'’da':'şimdi'; otoPush('✅ Ders günü hatırlatması hazır',(b.bugun?'Bugün':otoGunYazi(b.d))+' için → '+adlar.join(', ')+' · velilere '+saat+' otomatik gidecek. Durdurmak/düzeltmek için dokun → Gönderdiklerim.');
       try{ var g=LS.get('dk_oto_tam_gunluk',[])||[]; g.unshift({t:Date.now(),key:b.key,yayin:gelecek?y.getTime():Date.now(),sinif:adlar}); LS.set('dk_oto_tam_gunluk',g.slice(0,30)); }catch(e){} }
     else if(r&&r.indexOf('hata')===0){ otoPush('⚠️ Hatırlatma gönderilemedi','Otomatik gönderim yapılamadı ('+r.slice(5,60)+') — dokun, tek dokunuşla gönder.'); }
     return r; } finally{ LS.set('dk_oto_tam_kilit',0); } }
@@ -8104,8 +8131,8 @@ async function otoTamGonder(b){ var kil=+(LS.get('dk_oto_tam_kilit',0)||0); if(D
   otoHazirla=async function(){ var L=await eskiH.apply(this,arguments); if(!otoTamMi()) return L; var kalan=[];
     for(var i=0;i<L.length;i++){ var b=L[i]; if(b.tur!=='hat'){ kalan.push(b); continue; } var r='hata'; try{ r=await otoTamGonder(b); }catch(e){ r='hata:'+((e&&e.message)||e); } if(r==='mesgul'||(r&&r.indexOf('hata')===0)) kalan.push(b); }
     OTO.bek=kalan; return kalan; };
-  if(typeof otoKartHTML==='function'){ var eskiK=otoKartHTML; otoKartHTML=function(){ var h=eskiK.apply(this,arguments); if(!otoAcikMi()) return h; var t=otoTamMi(), son=(LS.get('dk_oto_tam_gunluk',[])||[])[0]; if(t) h=h.replace('Hatırlatma ve haftalık özeti hazırlar, onayına sunar. Sen onaylamadan hiçbir şey gitmez.','Ders günü hatırlatması her akşam '+OTO_SAAT+':00’da kendiliğinden gider (sana bildirim gelir); haftalık özeti onayına sunar.');
-      return h+'<div style="margin-top:10px;padding:10px;border-radius:12px;background:'+(t?'rgba(34,197,94,.15)':'rgba(255,255,255,.06)')+';border:1px solid '+(t?'#22c55e':'var(--cizgi)')+'"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;line-height:1.45"><b>⚡ Tam otomatik (her akşam '+OTO_SAAT+':00)</b><br><span style="color:var(--soluk)">'+(t?'Hatırlatma sormadan hazırlanır, ders gününden önceki akşam '+OTO_SAAT+':00’da velilere gider (Pazartesi dersi → Pazar akşamı; Cuma ve Cumartesi akşamı gitmez). Resmî tatil ve ara tatillerde gitmez. Hazırlanınca sana bildirim gelir. Haftalık özet yine onayla.':'Kapalı: hatırlatmayı onayına sunarım.')+'</span>'+'</div><button class="btn '+(t?'g':'y')+'" style="padding:8px 12px" onclick="otoTamAyar('+(t?'false':'true')+')">'+(t?'Kapat':'Aç')+'</button></div>'+otoPlanliHTML()+'</div>'; }; }
+  if(typeof otoKartHTML==='function'){ var eskiK=otoKartHTML; otoKartHTML=function(){ var h=eskiK.apply(this,arguments); if(!otoAcikMi()) return h; var t=otoTamMi(), son=(LS.get('dk_oto_tam_gunluk',[])||[])[0]; if(t) h=h.replace('Hatırlatma ve haftalık özeti hazırlar, onayına sunar. Sen onaylamadan hiçbir şey gitmez.','Ders günü hatırlatması her akşam '+OTO_SAAT_Y+'’da kendiliğinden gider (sana bildirim gelir); haftalık özeti onayına sunar.');
+      return h+'<div style="margin-top:10px;padding:10px;border-radius:12px;background:'+(t?'rgba(34,197,94,.15)':'rgba(255,255,255,.06)')+';border:1px solid '+(t?'#22c55e':'var(--cizgi)')+'"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;line-height:1.45"><b>⚡ Tam otomatik (her akşam '+OTO_SAAT_Y+')</b><br><span style="color:var(--soluk)">'+(t?'Hatırlatma sormadan hazırlanır, ders gününden önceki akşam '+OTO_SAAT_Y+'’da velilere gider (Pazartesi dersi → Pazar akşamı; Cuma ve Cumartesi akşamı gitmez). Resmî tatil ve ara tatillerde gitmez. Hazırlanınca sana bildirim gelir. Haftalık özet yine onayla.':'Kapalı: hatırlatmayı onayına sunarım.')+'</span>'+'</div><button class="btn '+(t?'g':'y')+'" style="padding:8px 12px" onclick="otoTamAyar('+(t?'false':'true')+')">'+(t?'Kapat':'Aç')+'</button></div>'+otoPlanliHTML()+'</div>'; }; }
   window.otoPlanliHTML=function(){ var bk=hpTarihKey(new Date()), L=(LS.get('dk_oto_tam_gunluk',[])||[]).filter(function(x){ return x.key>=bk; }).slice(0,4), h='';
     L.forEach(function(x){ var d=new Date(x.key+'T12:00'), gun=d.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'}), ne=x.iptal?'🌨️ iptal edildi':(x.yayin>Date.now()?'⏳ '+new Date(x.yayin).toLocaleString('tr-TR',{weekday:'long',hour:'2-digit',minute:'2-digit'})+' gidecek':'✅ velilere gitti');
       h+='<div style="display:flex;gap:8px;align-items:center;margin-top:8px;padding:8px;border-radius:10px;background:rgba(0,0,0,.18)"><div style="flex:1;font-size:12.5px"><b>'+esc(gun)+'</b> · '+esc((x.sinif||[]).join(', '))+'<br><span style="color:var(--soluk)">'+ne+'</span></div>'+(x.iptal?'':'<button class="fbtn" onclick="otoOkulKapali(\''+x.key+'\')">🌨️ O gün okul kapalı</button>')+'</div>'; });
@@ -8375,7 +8402,7 @@ try{ APP.onceki={surum:'14',satir:8161,kb:1209}; APP.surum='15'; APP.tarih='28.1
       W.writeBatch=function(){ var b={set:function(){ return b; },update:function(){ return b; },delete:function(){ return b; },commit:async function(){ log.push('YAZACAKTI(deneme): writeBatch'); }}; return b; };
       W.runTransaction=async function(){ log.push('YAZACAKTI(deneme): runTransaction'); return null; };
       EKO_FB={F:W,db:fb.db,__deneme:1}; return EKO_FB; }; }
-  async function gittiBildir(){ var n=new Date(), sa=n.getHours(); if(sa<19||sa>22) return 'saat-disi';
+  async function gittiBildir(){ var n=new Date(), sa=n.getHours(), dk=sa*60+n.getMinutes(); if(dk<OTO_SAAT*60+OTO_DK||sa>22) return 'saat-disi';
     var fb=await ekoFb(), F=fb.F, sn=await F.getDoc(F.doc(fb.db,'maas_config','k12_odevler')), L=(sn.exists()&&sn.data().liste)||[], gun={};
     L.forEach(function(e){ if(!e||e.konu!=='Ders günü hatırlatması'||!e.robotik||!e.yayin) return; if(e.yayin>Date.now()||e.yayin<Date.now()-4*3600000) return; var k=e.hatGun||'?'; (gun[k]=gun[k]||[]).indexOf(e.sinif)<0&&gun[k].push(e.sinif); });
     var ks=Object.keys(gun); if(!ks.length) return 'yok';
@@ -8395,6 +8422,7 @@ try{ APP.onceki={surum:'14',satir:8161,kb:1209}; APP.surum='15'; APP.tarih='28.1
     if(DENEME){ try{ var h=otoHedef(); s.hedef=h?{key:h.key,bugun:!!h.bugun,sinif:(otoSiniflar(h.d)||[]).map(function(p){ return p.ad; })}:null; if(h){ var z=await otoZatenGiden(h.d); s.zatenGiden=Object.keys(z.giden||{}).filter(function(k){ return z.giden[k]; }); } }catch(e){ s.hedef='hata:'+((e&&e.message)||e); }
       try{ var P=JSON.parse(localStorage.getItem('barisDersSaati.v1')||'{}'); s.program={periods:P.periods,grid:(P.grid||[]).map(function(g){ return (g||[]).map(function(c){ return c?(c.c+' · '+(c.s||'')):'—'; }); })}; }catch(e){ s.program='hata'; }
       try{ s.gunler=[]; for(var gi=0;gi<5;gi++){ var dd=new Date(); dd.setHours(12,0,0,0); dd.setDate(dd.getDate()+gi); var kk=hpTarihKey(dd); s.gunler.push({key:kk,sinif:otoSiniflar(dd).map(function(p){ return p.ad; }),hucre:otoGunHucreleri(dd).length,gonderildi:otoGonderildi(kk),atlandi:otoAtlandi('hat_'+kk),kapali:otoKapali(dd)}); } s.bitti=otoBugunBitti(new Date()); s.ayar=otoAyar(); }catch(e){ s.gunler='hata:'+e.message; }
+      try{ var fbS=await ekoFb(), sn9=await fbS.F.getDoc(fbS.F.doc(fbS.db,'maas_config','k12_ogrenciler')), ok9=[]; ((sn9.exists()&&sn9.data().liste)||[]).forEach(function(o){ if(o&&o.sinif&&ok9.indexOf(o.sinif)<0) ok9.push(o.sinif); }); s.okulSiniflari=ok9; }catch(e){ s.okulSiniflari='hata'; }
       try{ s.haric=otoHaric(); s.tatil=(LS.get('dk_tatil',[])||[]).slice(-6); s.gunlukTam=(LS.get('dk_oto_tam_gunluk',[])||[]).slice(0,4); s.hatLog=(LS.get('dk_oto_hat_gunluk',[])||[]).slice(0,4); }catch(e){}
     }
     if(DENEME){ try{ var L=await otoHazirla(); s.hazir=L.map(function(b){ return {tur:b.tur,key:b.key,sinif:b.sinif.map(function(x){ return x.ad; }),ornek:(b.sinif[0]&&b.sinif[0].metin||'').slice(0,400)}; }); }catch(e){ s.hazir='hata:'+((e&&e.message)||e); } }

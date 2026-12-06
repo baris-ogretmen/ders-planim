@@ -1,4 +1,4 @@
-"""☁️ Ders günü hatırlatması — sunucuda otomatik (Barış Öğretmen, Sürüm 16 · 29 Kasım 2026)
+"""☁️ Ders günü hatırlatması — sunucuda otomatik (Barış Öğretmen, Sürüm 16 · 29 Kasım 2026 · nöbet: Sürüm 18 · 6 Aralık 2026)
 GitHub zamanlanmış görevi bunu çalıştırır. Barış'ın Ders Planı sayfasını gerçek tarayıcıda açar,
 tahtanın/telefonun buluta bıraktığı ayar yedeğini yükler ve sayfanın KENDİ tam otomatik akışını çalıştırır.
 Hiçbir anahtar/şifre bu dosyada yok: Firebase web yapılandırması zaten sayfanın içinde herkese açık."""
@@ -11,7 +11,7 @@ KASA = "https://baris-kasa.barilkay466.workers.dev"
 DENEME = os.environ.get("DENEME", "0") == "1"
 # Uyarı bildirimleri günde bir kez (16:13 görevinde ya da elle çalıştırınca) gitsin; dört görevin hepsinde tekrar etmesin.
 ZAMAN = os.environ.get("ZAMAN", "")
-UYARI_GUNU = (ZAMAN == "" or ZAMAN.startswith("13 13"))
+UYARI_GUNU = (ZAMAN == "" or ZAMAN.startswith("7 12"))
 
 def istek(url, veri=None, baslik=None):
     b = {"Content-Type": "application/json"}; b.update(baslik or {})
@@ -49,6 +49,13 @@ def main():
         return 0
     if yas_gun > 10 and not DENEME and UYARI_GUNU:
         bildir("⚠️ Ders Planı 10 gündür açılmadı", "Programın değişmiş olabilir. Tahtada ya da telefonda Ders Planı’nı bir kez aç, ayarlar tazelensin (hatırlatmalar yine gönderiliyor).")
+    return tur(ls)
+
+def tr_dk():
+    t = time.gmtime(time.time() + 3 * 3600)
+    return t.tm_hour * 60 + t.tm_min
+
+def tur(ls):
     if DENEME:
         ls["zstd_bs_kapali"] = "true"
     from playwright.sync_api import sync_playwright
@@ -78,12 +85,46 @@ def main():
         sf.wait_for_timeout(4000)  # kasa/Firestore istekleri bitsin
         br.close()
     if not son or son.get("durum") != "bitti":
-        if not DENEME: bildir("⚠️ Otomatik hatırlatma çalışamadı", "Sunucu Ders Planı’nı açamadı. Tahtada Ders Planı açıksa yine kendisi gönderir; istersen Ders Planı → Otomatik Pilot’tan elle gönder.")
+        if not DENEME and not getattr(tur, "uyardi", False):
+            tur.uyardi = True; bildir("⚠️ Otomatik hatırlatma çalışamadı", "Sunucu Ders Planı’nı açamadı. Tahtada Ders Planı açıksa yine kendisi gönderir; istersen Ders Planı → Otomatik Pilot’tan elle gönder.")
         return 1
     r = str((son.get("sonuc") or {}).get("r", ""))
-    if r.startswith("hata") and not DENEME:
+    if r.startswith("hata") and not DENEME and not getattr(tur, "uyardi", False):
+        tur.uyardi = True
         bildir("⚠️ Otomatik hatırlatma hatası", "Ayrıntı: " + r[:120] + " — dokun, tek dokunuşla gönder.")
+    tur.son = son
     return 0
 
+def nobet():
+    """Sürüm 18 · NÖBET: GitHub'ın zamanlanmış görevleri saatlerce gecikebiliyor ya da hiç çalışmıyor (4–5 Aralık).
+    Bu yüzden öğleden sonra başlayan görev KAPANMAZ: 19:35'e kadar her 8 dakikada bir yeniden bakar.
+    Hatırlatma ders bitince hazırlanır, velilere 18:45'te açılır; açılınca Barış'a "gitti" bildirimi gider, nöbet biter.
+    Aynı anda iki görev çalışmaz (concurrency), tekrar bakmak çift gönderim yapmaz (sayfa zaten gidenleri atlar)."""
+    global UYARI_GUNU
+    bas = time.time(); kod = 0; n = 0
+    while True:
+        n += 1
+        print(f"── nöbet turu {n} · TR {tr_dk()//60:02d}:{tr_dk()%60:02d}")
+        tur.son = None
+        try:
+            kod = main()
+        except Exception as e:
+            print("tur hatası:", e); kod = 1
+        UYARI_GUNU = False  # uyarılar yalnız ilk turda
+        son = tur.son or {}
+        gitti = str((son.get("sonuc") or {}).get("gitti", ""))
+        dk = tr_dk()
+        if dk >= 18 * 60 + 45 and (gitti.startswith("bildirildi") or gitti == "zaten"):
+            print("nöbet bitti: hatırlatma velilere açıldı, bildirim gitti"); break
+        if time.gmtime(time.time() + 3 * 3600).tm_wday == 4 and dk >= 17 * 60:
+            print("Cuma: Pazartesi'nin hatırlatması hazırlandıysa Pazar 18:45'te açılır; Pazar nöbeti de bakar"); break
+        if dk >= 19 * 60 + 35 or time.time() - bas > 270 * 60:
+            print("nöbet süresi doldu"); break
+        time.sleep(8 * 60)
+    return kod
+
 if __name__ == "__main__":
+    # Öğleden sonra (14:30–19:35 TR) zamanlanmış görev → nöbet; diğer saatler ve elle çalıştırma → tek tur
+    if ZAMAN and not DENEME and 14 * 60 + 30 <= tr_dk() < 19 * 60 + 35:
+        sys.exit(nobet())
     sys.exit(main())

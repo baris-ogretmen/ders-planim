@@ -1,12 +1,24 @@
-# ☁️ Ders günü hatırlatması — sen Ders Planı'nı açmasan da her okul günü kendiliğinden (Sürüm 16)
-# Saatler UTC: Türkiye = UTC+3. GitHub zamanlanmış görevleri birkaç dakika gecikebilir; hatırlatmanın velilere gidiş saati yine 19:00'dur.
+# ☁️ Ders günü hatırlatması — sen Ders Planı'nı açmasan da her okul günü kendiliğinden (Sürüm 16 · nöbet: Sürüm 18)
+# Saatler UTC: Türkiye = UTC+3.
+# Sürüm 18: GitHub'ın zamanlanmış görevleri saatlerce gecikebiliyor ya da hiç çalışmıyor (4–5 Aralık'ta oldu).
+# Çözüm: öğleden sonra yarım saatte bir "kapı" açılır; ilk açılan görev NÖBETE geçer ve 19:35'e kadar 8 dakikada bir bakar.
+# Biri gecikse ya da düşse bile diğeri nöbeti tutar. Aynı anda yalnız bir görev çalışır, çift gönderim olmaz.
+# Velilere açılış: ders gününden önceki akşam 18:45 (Pazartesi dersi → Pazar akşamı; Cuma/Cumartesi akşamı gönderim yok).
 name: Ders günü hatırlatması (otomatik)
 on:
   schedule:
-    - cron: "47 4 * * 1-5"    # 07:47 · sabah telafisi (bugünün hatırlatması gitmediyse, ilk dersten önce)
-    - cron: "13 13 * * 1-5"   # 16:13 · dersler bitti → yarının hatırlatması hazırlanır, 19:00'a konur, sana bildirim
-    - cron: "23 15 * * 0-5"   # 18:23 · yedek deneme (Pazar dahil: Pazartesi dersi)
-    - cron: "17 16 * * 0-4"   # 19:17 · "📣 velilere gitti" bildirimi
+    - cron: "11 4 * * 1-5"    # 07:11 · sabah telafisi (bugünün hatırlatması gitmediyse, ilk dersten önce)
+    - cron: "41 4 * * 1-5"    # 07:41 · sabah telafisi yedeği
+    - cron: "7 12 * * 0-5"    # 15:07 ┐
+    - cron: "37 12 * * 0-5"   # 15:37 │
+    - cron: "7 13 * * 0-5"    # 16:07 │ nöbet kapıları: hangisi önce çalışırsa
+    - cron: "37 13 * * 0-5"   # 16:37 │ 19:35'e kadar 8 dk'da bir bakar
+    - cron: "7 14 * * 0-5"    # 17:07 │ (Cuma: Pazartesi'nin hatırlatması erkenden
+    - cron: "37 14 * * 0-5"   # 17:37 │  hazırlanır, Pazar 18:45'te açılır)
+    - cron: "7 15 * * 0-5"    # 18:07 │
+    - cron: "37 15 * * 0-5"   # 18:37 ┘
+    - cron: "3 16 * * 0-4"    # 19:03 · "📣 velilere gitti" bildirimi yedeği
+    - cron: "33 16 * * 0-4"   # 19:33 · son yedek
   workflow_dispatch:
     inputs:
       deneme:
@@ -19,7 +31,7 @@ concurrency:
 jobs:
   calistir:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
