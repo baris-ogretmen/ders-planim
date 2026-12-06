@@ -11,7 +11,7 @@ KASA = "https://baris-kasa.barilkay466.workers.dev"
 DENEME = os.environ.get("DENEME", "0") == "1"
 # Uyarı bildirimleri günde bir kez (16:13 görevinde ya da elle çalıştırınca) gitsin; dört görevin hepsinde tekrar etmesin.
 ZAMAN = os.environ.get("ZAMAN", "")
-UYARI_GUNU = (ZAMAN == "" or ZAMAN.startswith("7 12"))
+UYARI_GUNU = (ZAMAN == "" or not ZAMAN.startswith(("11 4", "41 4", "3 16", "33 16")))  # öğleden sonra kapılarının ilk turu (nöbet sonraki turlarda kapatır)
 
 def istek(url, veri=None, baslik=None):
     b = {"Content-Type": "application/json"}; b.update(baslik or {})
