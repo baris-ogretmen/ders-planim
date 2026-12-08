@@ -4485,12 +4485,19 @@ async function hpHatGonder(){ var d=hpHedefTarih(); var ls=hpGunSiniflari(d); if
   if(!window.confirm(ls.length+' sınıfa hatırlatma gidecek: '+ls.map(function(p){return p.ad;}).join(', ')+'\nGönderilsin mi?')) return;
   toast('📤 Gönderiliyor…','info',2000);
   try{ var fb=await ekoFb(), F=fb.F; var okulS=[]; try{ var sn=await F.getDoc(F.doc(fb.db,'maas_config','k12_ogrenciler')); ((sn.exists()&&sn.data().liste)||[]).forEach(function(o){ if(o&&o.sinif&&okulS.indexOf(o.sinif)<0) okulS.push(o.sinif); }); }catch(e){}
+    /* Sürüm 19 · Esnek plan notu: geçen hatırlatmada duyurulan konu o derste işlenmediyse (aynı konu yine sırada), veliye kısa bir açıklama eklenir */
+    var hk0=hpTarihKey(d), RK={}, RKyeni={}; try{ var snK=await F.getDoc(F.doc(fb.db,'maas_config','robotik_hat_konu')); RK=(snK.exists()&&snK.data().k)||{}; }catch(e){}
+    function esnekNot(p){ var tek=[]; hpHatDersleri(p.gi).forEach(function(k){ var kn=hpKonu(p.gi,k,false); if(!kn) return; var key=p.gi+'|'+k, r0=RK[key]; RKyeni[key]={konu:kn,gun:hk0,t:Date.now()};
+        try{ if(r0&&r0.konu===kn&&r0.gun&&r0.gun<hk0){ var gd=new Date(r0.gun+'T12:00:00'); var kap=false; try{ kap=!!(typeof otoKapali==='function'&&otoKapali(gd)); }catch(e){} if(!kap) tek.push(kn); } }catch(e){} });
+      if(!tek.length) return ''; var q=tek.map(function(x){ return '“'+x+'”'; }), liste=q.length>1?q.slice(0,-1).join(', ')+' ve '+q[q.length-1]:q[0];
+      return '\n\nℹ️ Ders planlarımız esnek bir yapıda uygulanmaktadır. Geçen hatırlatmamızda paylaştığımız '+liste+(tek.length>1?' konularını':' konusunu')+', öğrencilerimizin ihtiyaç ve hazır bulunuşluklarını gözeterek bu dersimizde işleyeceğiz. Konumuza kaldığımız yerden devam ediyoruz.'; }
     var bit=new Date(d); bit.setHours(23,59,0,0); var _hs=HP.hatSure||'gun'; if(_hs==='s24') bit=new Date(Date.now()+864e5); else if(_hs==='yarin'){ bit=new Date(); bit.setDate(bit.getDate()+1); bit.setHours(23,59,0,0); } else if(_hs==='7') bit=new Date(Date.now()+7*864e5); else if(_hs==='30') bit=new Date(Date.now()+30*864e5); var ts=Date.now(), yeni=[], hedef=[];
-    ls.forEach(function(p,i){ var tam=hpSon('hat'+p.gi,'🎒 '+p.ad+' · Ders günü\n'+hpHatMetin(p,d)); var m=tam.split('\n').slice(1).join('\n').trim()||hpHatMetin(p,d); var dersAd=hpHatDersleri(p.gi).map(function(k){return HP_DERS[k].ad;}).join(' · ');
+    ls.forEach(function(p,i){ var tam=hpSon('hat'+p.gi,'🎒 '+p.ad+' · Ders günü\n'+hpHatMetin(p,d)); var m=tam.split('\n').slice(1).join('\n').trim()||hpHatMetin(p,d); var en=esnekNot(p); if(en&&m.indexOf('Ders planlarımız esnek')<0) m+=en; var dersAd=hpHatDersleri(p.gi).map(function(k){return HP_DERS[k].ad;}).join(' · ');
       ekoSinifEsle(p.gi,okulS).forEach(function(s,j){ yeni.push({id:'rh'+ts.toString(36)+i+'_'+j, tur:'sinif', sinif:s, ogrenciId:'', ogrenciAd:'', ders:dersAd, konu:'Ders günü hatırlatması', detay:m, ekleyen:'Barış Öğretmen', sonTeslim:'', link:'', resimVar:false, resimTur:'', tarih:ts-(i*10+j), bilgi:true, bitis:bit.getTime(), robotik:true}); if(hedef.indexOf(s)<0) hedef.push(s); }); });
     if(window.DK_HATGUN) yeni.forEach(function(y){ y.hatGun=window.DK_HATGUN; });
     if(window.DK_YAYIN&&window.DK_YAYIN>Date.now()){ yeni.forEach(function(y,i){ y.yayin=window.DK_YAYIN; y.tarih=window.DK_YAYIN-i; }); }
     await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion.apply(null,yeni), guncelleme:Date.now()},{merge:true});
+    try{ if(Object.keys(RKyeni).length) await F.setDoc(F.doc(fb.db,'maas_config','robotik_hat_konu'),{k:RKyeni,guncelleme:Date.now()},{merge:true}); }catch(e){}
     try{ hpDefterEkle(ls,d); }catch(e){} hpEskiTemizle('k12_odevler');
     hpLogSet('hat_'+hpTarihKey(d)); HP.hatTarih=''; toast('✅ Hatırlatma gönderildi → '+hedef.join(', ')+' · “🎒 Getir / Unutma!” kutusunda','ok',6000); HP.duzen={}; modalKapat('hpModal');
   }catch(e){ alert('Gönderilemedi (internet?): '+(e&&e.message||e)); } }
@@ -9424,6 +9431,10 @@ try{ APP.onceki={surum:'16',satir:9267,kb:1316}; APP.surum='17'; APP.tarih='02.1
 try{ APP.onceki={surum:'17',satir:9386,kb:1354}; APP.surum='18'; APP.tarih='06.12.2026'; APP.satir=9429; APP.kb=1360;
   APP.yenilikler.unshift('☁️ Hatırlatma artık GitHub görevi gecikse de gider: öğleden sonra yarım saatte bir “nöbet kapısı”, açılan görev 19:35’e kadar 8 dk’da bir bakar','🕕 Velilere açılış ders gününden önceki akşam 18:45 (Pazartesi → Pazar akşamı); gece yarısı telafi yok, sabah 05:30–08:30 arası','🗓️ 03.12.2026 programı (Pzt 3. ders 5A · Salı 2. ders Ana Sınıfı B · Salı 7. ders 1A · Salı 8. ders 5A · Cuma 8. ders boş)','🕘 Bugünkü Dersler’de ders saatleri büyük: her dersin başlangıç–bitişi, en üstte bütün gün saat şeridi (şu anki ders turuncu)');
   ZSTD_SURUM='18'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='18'; }catch(e){}
+/* ===== Sürüm 19 (8 Aralık 2026) — ℹ️ esnek plan notu ===== */
+try{ APP.onceki={surum:'18',satir:9429,kb:1360}; APP.surum='19'; APP.tarih='08.12.2026'; APP.satir=9440; APP.kb=1362;
+  APP.yenilikler.unshift('ℹ️ Geçen hatırlatmada duyurulan konu o derste işlenmediyse (aynı konu yine sırada), veliye kısa ve nazik bir “esnek plan” açıklaması kendiliğinden eklenir');
+  ZSTD_SURUM='19'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='19'; }catch(e){}
 </script>
 </body>
 </html>
