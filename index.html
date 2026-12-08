@@ -9447,6 +9447,10 @@ try{ APP.onceki={surum:'20',satir:9489,kb:1367}; APP.surum='21'; APP.tarih='08.1
 try{ APP.onceki={surum:'21',satir:9538,kb:1374}; APP.surum='22'; APP.tarih='08.12.2026'; APP.satir=9667; APP.kb=1391;
   APP.yenilikler.unshift('📓 Sınıf Defteri yenilendi: Ana Sınıfı A/B ve 1A–8A’ya dokun → dönem başından bugüne hafta hafta, her ders saati için yıllık plana birebir uygun TEK resmî cümle; ara tatil ve resmî tatil kendiliğinden; 📋 satır / hafta / sınıf kopyala; “Yalnız konu” kısa biçim');
   ZSTD_SURUM='22'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='22'; }catch(e){}
+/* ===== Sürüm 23 (8 Aralık 2026) — 📓 Sınıf Defteri yıl sonuna (25 Haziran 2027) kadar ===== */
+try{ APP.onceki={surum:'22',satir:9667,kb:1391}; APP.surum='23'; APP.tarih='08.12.2026'; APP.satir=9671; APP.kb=1392;
+  APP.yenilikler.unshift('📓 Sınıf Defteri artık yıl sonuna (25 Haziran 2027) kadar: 41 hafta, yarıyıl ve ara tatiller, Yılbaşı · 23 Nisan · 19 Mayıs · Kurban Bayramı kendiliğinden; açılınca bu haftaya gider, 📍 Bu haftaya git');
+  ZSTD_SURUM='23'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='23'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
@@ -9579,15 +9583,14 @@ try{ APP.onceki={surum:'21',satir:9538,kb:1374}; APP.surum='22'; APP.tarih='08.1
     if(par.length===1){ var p=par[0]; return kisa?kisaYuk(p.ka,p.a)+'.':uzunCumle(p.ka,p.z,p.a); }
     return par.map(function(p,i){ return DERSDE[p.k]+' '+kisaYuk(p.ka,p.a); }).join('; ')+'.'; }
   function haftalar(ad,kisa){ var g=gi(ad), S=saatler(ad), bas=donemBas(), bugun=new Date(), out=[], dersHafta=0, say={};
-    for(var w=0;w<40;w++){ var pz=new Date(bas); pz.setDate(pz.getDate()+w*7); if(pz>bugun) break; var cu=new Date(pz); cu.setDate(cu.getDate()+4);
+    var SON=new Date('2027-06-25T23:00:00'); for(var w=0;w<46;w++){ var pz=new Date(bas); pz.setDate(pz.getDate()+w*7); if(pz>SON) break; var cu=new Date(pz); cu.setDate(cu.getDate()+4);
       var pk=key(pz), ara=araTatil(pk)&&araTatil(key(cu)); var H={no:w+1,pz:pz,cu:cu,ara:ara,satir:[],gelecek:false};
       if(!ara){ dersHafta++; H.dersNo=dersHafta;
         S.forEach(function(x){ var gd=new Date(pz); gd.setDate(gd.getDate()+x.gun); var gk=key(gd), tg=TATIL_GUN[gk]||araTatil(gk);
-          if(gd>bugun){ H.satir.push({x:x,gd:gd,bekle:1}); return; }
           if(tg){ H.satir.push({x:x,gd:gd,tatil:tg}); return; }
           var ks=x.ks; if(x.donus&&ks.length>1) ks=[ks[(dersHafta-1)%ks.length]];
           var anahtar=ks.join('+'), idx=(say[anahtar]=(say[anahtar]||0)+1)-1;
-          H.satir.push({x:x,gd:gd,ks:ks,t:cumle(g,ks,idx,kisa)}); }); }
+          H.satir.push({x:x,gd:gd,ks:ks,t:cumle(g,ks,idx,kisa),ileri:gd>bugun}); }); }
       out.push(H); }
     return out; }
   function tarih(d){ return d.getDate()+' '+AY[d.getMonth()]; }
@@ -9615,7 +9618,7 @@ try{ APP.onceki={surum:'21',satir:9538,kb:1374}; APP.surum='22'; APP.tarih='08.1
     '#dfOv .df-s .z{font-weight:900;font-size:13px;color:#fbbf24;white-space:nowrap;padding-top:2px}'+
     '#dfOv .df-s .t{font-size:16px;line-height:1.45;font-weight:700;color:#f8fafc}'+
     '#dfOv .df-s .t small{display:block;color:#7dd3fc;font-size:12.5px;font-weight:800;margin-bottom:2px}'+
-    '#dfOv .df-s.tat .t{color:#fca5a5}#dfOv .df-s.bek .t{color:#64748b}'+
+    '#dfOv .df-s.tat .t{color:#fca5a5}#dfOv .df-s.bek .t{color:#64748b}#dfOv .df-s.ileri .t{color:#cbd5e1}'+
     '#dfOv .df-k{border:0;background:#22c55e;color:#06210f;border-radius:10px;font-weight:900;font-size:13px;padding:8px 10px;cursor:pointer;min-height:38px;white-space:nowrap}'+
     '#dfOv .df-k.ok{background:#fde68a}'+
     '#dfOv .df-ara{padding:10px 12px;color:#fde68a;font-weight:800}'+
@@ -9629,21 +9632,21 @@ try{ APP.onceki={surum:'21',satir:9538,kb:1374}; APP.surum='22'; APP.tarih='08.1
   function satirMetin(s){ return GUN[s.x.gun]+' '+s.x.saat+'. ders ('+tarih(s.gd)+'): '+(s.tatil?'Resmî tatil — '+s.tatil+', ders yapılmadı.':s.t); }
   function ciz(){ var ov=document.getElementById('dfOv'); if(!ov) return; var L=siniflar(); if(!ST2.ad||L.indexOf(ST2.ad)<0) ST2.ad=L[0]||null;
     ov.querySelector('.df-sn').innerHTML=L.map(function(a){ return '<button type="button" data-dfs="'+esc(a)+'" class="'+(a===ST2.ad?'on':'')+'">'+esc(a)+'</button>'; }).join('')||'<span style="color:#94a3b8">Ders programı bulunamadı — Ders Saati’nde programın kayıtlı olmalı.</span>';
-    ov.querySelector('.df-ar').innerHTML='<span>Biçim:</span><button type="button" data-dfb="0" class="'+(!ST2.kisa?'on':'')+'">📝 Konu + kazanım</button><button type="button" data-dfb="1" class="'+(ST2.kisa?'on':'')+'">✂️ Yalnız konu</button><span style="flex:1"></span><button type="button" data-dfhep="1">📋 Bu sınıfın hepsini kopyala</button>';
+    ov.querySelector('.df-ar').innerHTML='<span>Biçim:</span><button type="button" data-dfb="0" class="'+(!ST2.kisa?'on':'')+'">📝 Konu + kazanım</button><button type="button" data-dfb="1" class="'+(ST2.kisa?'on':'')+'">✂️ Yalnız konu</button><span style="flex:1"></span><button type="button" data-dfgit="1">📍 Bu haftaya git</button><button type="button" data-dfhep="1">📋 Bu sınıfın hepsini kopyala</button>';
     var ic=ov.querySelector('.df-ic'); if(!ST2.ad){ ic.innerHTML=''; return; }
     var H=haftalar(ST2.ad,ST2.kisa), S=saatler(ST2.ad), h='';
     var bugunK=key(new Date());
-    H.slice().reverse().forEach(function(w){ var simdi=key(w.pz)<=bugunK&&key(w.cu)>=bugunK;
+    H.forEach(function(w){ var simdi=key(w.pz)<=bugunK&&key(w.cu)>=bugunK;
       h+='<div class="df-h'+(simdi?' simdi':'')+'" data-dfh="'+w.no+'"><div class="df-hb"><span>'+w.no+'. hafta · '+tarih(w.pz)+' – '+tarih(w.cu)+(simdi?' · <span style="color:#fbbf24">bu hafta</span>':'')+'</span>'+(w.ara?'':'<button type="button" class="df-k" data-dfw="'+w.no+'">📋 Haftayı kopyala</button>')+'</div>';
       if(w.ara) h+='<div class="df-ara">🏖️ '+esc(w.ara)+' — ders yapılmadı.</div>';
       w.satir.forEach(function(s,j){ var z=GUN[s.x.gun]+' · '+s.x.saat+'. ders<br><span style="color:#94a3b8;font-weight:700">'+tarih(s.gd)+'</span>';
         if(s.bekle){ h+='<div class="df-s bek"><div class="z">'+z+'</div><div class="t">Henüz yapılmadı</div><div></div></div>'; return; }
         if(s.tatil){ h+='<div class="df-s tat"><div class="z">'+z+'</div><div class="t">🎌 Resmî tatil — '+esc(s.tatil)+', ders yapılmadı.</div><button type="button" class="df-k" data-dfl="'+w.no+'|'+j+'">📋</button></div>'; return; }
-        h+='<div class="df-s"><div class="z">'+z+'</div><div class="t"><small>'+esc((s.ks||[]).map(function(k){ return AD[k]; }).join(' + '))+'</small>'+esc(s.t||'—')+'</div><button type="button" class="df-k" data-dfl="'+w.no+'|'+j+'">📋 Kopyala</button></div>'; });
+        h+='<div class="df-s'+(s.ileri?' ileri':'')+'"><div class="z">'+z+'</div><div class="t"><small>'+(s.ileri?'🗓️ planlanan · ':'')+esc((s.ks||[]).map(function(k){ return AD[k]; }).join(' + '))+'</small>'+esc(s.t||'—')+'</div><button type="button" class="df-k" data-dfl="'+w.no+'|'+j+'">📋 Kopyala</button></div>'; });
       if(!w.ara&&!w.satir.length) h+='<div class="df-ara" style="color:#94a3b8">Bu sınıfın programda dersi yok.</div>';
       h+='</div>'; });
-    h+='<div class="df-not">ℹ️ Cümleler yıllık plandaki konu ve kazanımlardan birebir alınır; sıra, o sınıfın ders yapılan haftasına göredir (ara tatil ve resmî tatil günleri atlanır). Ders günleri/saatleri güncel programa göredir; program dönem içinde değiştiyse defterdeki tarih ve saati kendi programına göre yaz. '+(S.length?'Bu sınıfın haftalık '+S.length+' ders saati var.':'')+'</div>';
-    ic.innerHTML=h; ic.__H=H; }
+    h+='<div class="df-not">ℹ️ Cümleler yıllık plandaki konu ve kazanımlardan birebir alınır; sıra, o sınıfın ders yapılan haftasına göredir (ara tatil ve resmî tatil günleri atlanır). Liste 2026–2027 öğretim yılının sonuna (25 Haziran 2027) kadar gider; ileri haftalar 🗓️ planlanan olarak görünür. Ders günleri/saatleri güncel programa göredir; program dönem içinde değiştiyse defterdeki tarih ve saati kendi programına göre yaz. '+(S.length?'Bu sınıfın haftalık '+S.length+' ders saati var.':'')+'</div>';
+    ic.innerHTML=h; ic.__H=H; if(!ic.__ilk){ ic.__ilk=1; setTimeout(function(){ var sm=ic.querySelector('.df-h.simdi'); if(sm) ic.scrollTop=Math.max(0,sm.offsetTop-ic.offsetTop-8); },60); } }
   function ac(){ if(document.getElementById('dfOv')) return; var ov=document.createElement('div'); ov.id='dfOv'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Sınıf defteri');
     ov.innerHTML='<div class="df"><div class="df-ust"><div style="font-size:28px">📓</div><h3>Sınıf Defteri<small>Sınıfa dokun → hafta hafta, her ders için tek resmî cümle · 📋 ile kopyala</small></h3><button type="button" class="df-x" style="background:rgba(0,0,0,.25);font-size:13px" data-dfeski="1" aria-label="Eski sınıf defteri görünümü">📒 Eski görünüm</button><button type="button" class="df-x" data-dfkapat="1" aria-label="Kapat">✕ Kapat</button></div><div class="df-sn"></div><div class="df-ar"></div><div class="df-ic"></div></div>';
     document.body.appendChild(ov); document.body.style.overflow='hidden';
@@ -9653,6 +9656,7 @@ try{ APP.onceki={surum:'21',satir:9538,kb:1374}; APP.surum='22'; APP.tarih='08.1
       var H=ov.querySelector('.df-ic').__H||[];
       b=t.closest('[data-dfl]'); if(b){ var p=b.getAttribute('data-dfl').split('|'), w=H.filter(function(x){ return x.no==p[0]; })[0], s=w&&w.satir[+p[1]]; if(s) kopya(s.tatil?('Resmî tatil — '+s.tatil+', ders yapılmadı.'):s.t,b); return; }
       b=t.closest('[data-dfw]'); if(b){ var w2=H.filter(function(x){ return x.no==b.getAttribute('data-dfw'); })[0]; if(w2) kopya(ST2.ad+' · '+w2.no+'. hafta ('+tarih(w2.pz)+' – '+tarih(w2.cu)+')\n'+w2.satir.filter(function(s){ return !s.bekle; }).map(satirMetin).join('\n'),b); return; }
+      if(t.closest('[data-dfgit]')){ var sm=ov.querySelector('.df-h.simdi'); if(sm) sm.scrollIntoView({block:'start',behavior:'smooth'}); return; }
       b=t.closest('[data-dfhep]'); if(b){ kopya(ST2.ad+' · Sınıf Defteri\n\n'+H.map(function(w){ return w.no+'. hafta ('+tarih(w.pz)+' – '+tarih(w.cu)+')\n'+(w.ara?w.ara+' — ders yapılmadı.':w.satir.filter(function(s){ return !s.bekle; }).map(satirMetin).join('\n')); }).join('\n\n'),b); return; } });
     document.addEventListener('keydown',tus,true); ciz(); }
   function tus(e){ if(e.key==='Escape'){ e.stopPropagation(); kapat(); } }
