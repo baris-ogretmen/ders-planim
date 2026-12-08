@@ -9435,6 +9435,55 @@ try{ APP.onceki={surum:'17',satir:9386,kb:1354}; APP.surum='18'; APP.tarih='06.1
 try{ APP.onceki={surum:'18',satir:9429,kb:1360}; APP.surum='19'; APP.tarih='08.12.2026'; APP.satir=9440; APP.kb=1362;
   APP.yenilikler.unshift('ℹ️ Geçen hatırlatmada duyurulan konu o derste işlenmediyse (aynı konu yine sırada), veliye kısa ve nazik bir “esnek plan” açıklaması kendiliğinden eklenir');
   ZSTD_SURUM='19'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='19'; }catch(e){}
+/* ===== Sürüm 20 (8 Aralık 2026) — ℹ️ veliye bilgi ön izlemesinde esnek plan cümleleri ===== */
+try{ APP.onceki={surum:'19',satir:9440,kb:1362}; APP.surum='20'; APP.tarih='08.12.2026'; APP.satir=9489; APP.kb=1367;
+  APP.yenilikler.unshift('ℹ️ Bugün işlenenler ön izlemesinde “planlanan ders değil mi?” — 5 hazır esnek plan cümlesi + ✍️ Kendim yazayım (dokun → eklenir, tekrar dokun → çıkar)');
+  ZSTD_SURUM='20'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='20'; }catch(e){}
+</script>
+<script id="esnekNotModul">
+/* ===== ℹ️ ESNEK PLAN NOTU — veliye bilgi ön izlemesinde (Barış, 8 Aralık 2026)
+   "Bugün işlenen, planlanan ders değilse" metnin sonuna tek dokunuşla hazır cümle eklenir ya da kendin yazarsın.
+   Dokun → eklenir · tekrar dokun → çıkar. Eklenen cümle düzenlenmiş metne kaydedilir ve gönderilen mesaja girer.
+   Ders Saati ile Ders Planı'nda AYNI kod. ===== */
+(function(){
+  var CUMLE=[
+    ['🔄 Planlanandan farklı','ℹ️ Ders planlarımız esnek bir yapıda uygulanmaktadır. Bugün öğrencilerimizin ilgi ve ihtiyaçlarını göz önünde bulundurarak planlanan konu yerine yukarıdaki çalışmayı yaptık; planlanan konumuzu bir sonraki dersimizde işleyeceğiz.'],
+    ['🔁 Pekiştirme','ℹ️ Bugün sınıfımızın hazır bulunuşluğuna göre önceki konumuzu pekiştirmeye zaman ayırdık. Yeni konumuza bir sonraki dersimizde geçeceğiz.'],
+    ['⏳ Yarım kaldı','ℹ️ Konumuza bugün başladık; öğrencilerimizin öğrenme hızına göre bir sonraki dersimizde tamamlayacağız.'],
+    ['💡 Merak sorusu','ℹ️ Öğrencilerimizin merak ettiği sorular üzerine dersimizi o yöne genişlettik. Bu esneklik ders planımızın doğal bir parçasıdır; planlanan konumuzu bir sonraki dersimizde işleyeceğiz.'],
+    ['🏫 Okul etkinliği','ℹ️ Bugün okulumuzdaki etkinlik / programdaki değişiklik nedeniyle dersimiz kısa sürdü. Konumuza bir sonraki dersimizde kaldığımız yerden devam edeceğiz.']];
+  var SEC='.vb-govde[contenteditable="true"],.vb-kart .hp-govde[contenteditable="true"]';
+  var st=document.createElement('style'); st.textContent=
+    '.esn-bar{margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:#fffbeb;border:2px dashed #f59e0b;color:#422006;font-family:inherit}'+
+    '.esn-bar .esn-b{font-weight:900;font-size:14px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}'+
+    '.esn-bar .esn-b small{font-weight:700;color:#92400e}'+
+    '.esn-bar .esn-l{display:flex;flex-wrap:wrap;gap:6px}'+
+    '.esn-bar button{border:2px solid #f59e0b;background:#fff;color:#78350f;border-radius:999px;padding:7px 12px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;min-height:38px;-webkit-tap-highlight-color:transparent;user-select:none}'+
+    '.esn-bar button:active{transform:scale(.96)}'+
+    '.esn-bar button.on{background:#f59e0b;color:#111}'+
+    '.esn-not{background:#fef9c3;border-radius:8px;padding:2px 6px}';
+  document.head.appendChild(st);
+  function satirlar(el){ return [].slice.call(el.children); }
+  function bul(el,t){ var s=t.slice(0,40); return satirlar(el).filter(function(c){ return (c.textContent||'').trim().indexOf(s)===0; })[0]; }
+  function kaydet(el){ try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} }
+  function boya(bar,el){ bar.querySelectorAll('[data-esn]').forEach(function(b){ var i=+b.dataset.esn; b.classList.toggle('on',i>=0&&!!bul(el,CUMLE[i][1])); }); }
+  function ekle(el,t){ var d=document.createElement('div'); d.className='esn-not'; d.textContent=t; var imza=satirlar(el).filter(function(c){ return /^[—–-]\s*Barış/.test((c.textContent||'').trim()); })[0]; if(imza) el.insertBefore(d,imza); else el.appendChild(d); return d; }
+  function kur(el){ if(el.__esn) return; el.__esn=1; var kart=el.closest('.vb-kart,.hoz-kart')||el;
+    var bar=document.createElement('div'); bar.className='esn-bar'; bar.setAttribute('role','group'); bar.setAttribute('aria-label','Esnek plan notu');
+    bar.innerHTML='<div class="esn-b">ℹ️ Bugün işlenen, planlanan ders değil mi? <small>dokun → mesajın sonuna eklenir · tekrar dokun → çıkar</small></div><div class="esn-l">'+
+      CUMLE.map(function(c,i){ return '<button type="button" data-esn="'+i+'" title="'+c[1].replace(/"/g,'&quot;')+'">'+c[0]+'</button>'; }).join('')+
+      '<button type="button" data-esn="-1" title="Mesajın sonuna kendi cümleni yaz">✍️ Kendim yazayım</button></div>';
+    kart.parentNode.insertBefore(bar,kart.nextSibling); boya(bar,el);
+    bar.addEventListener('click',function(e){ var b=e.target.closest('[data-esn]'); if(!b) return; e.preventDefault(); e.stopPropagation(); var i=+b.dataset.esn;
+      if(i<0){ var d=ekle(el,'ℹ️ '); kaydet(el); try{ el.focus(); var r=document.createRange(); r.selectNodeContents(d); r.collapse(false); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(x){} return; }
+      var t=CUMLE[i][1], var0=bul(el,t);
+      if(var0){ var0.remove(); } else { CUMLE.forEach(function(c){ var o=bul(el,c[1]); if(o) o.remove(); }); ekle(el,t); }
+      kaydet(el); boya(bar,el); });
+    el.addEventListener('input',function(){ boya(bar,el); }); }
+  function tara(){ try{ document.querySelectorAll(SEC).forEach(kur); }catch(e){} }
+  try{ new MutationObserver(function(){ tara(); }).observe(document.body,{childList:true,subtree:true}); }catch(e){ setInterval(tara,1500); }
+  tara();
+})();
 </script>
 </body>
 </html>
