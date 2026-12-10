@@ -8158,7 +8158,7 @@ async function otoTamGonder(b){ var kil=+(LS.get('dk_oto_tam_kilit',0)||0); if(D
       var ad=''; try{ ad=vsBilgi().konu||''; }catch(e){}
       DKM.yaz(k,{blob:A[0],mime:A[1]||VS.mime||'video/mp4',sure:+A[2]||VS.sure||0,ts:Date.now(),konu:ad,gi:VS.gi,tid:VS.tid,idx:VS.idx}).then(function(){ velivAc(VS.gi,VS.tid,VS.idx,sc); }).catch(function(){ eskiOG.apply(T,A); });
     }catch(e){ return eskiOG.apply(this,arguments); } };
-  window.velivAc=function(gi,tid,idx,sc){ var u=''; try{ u=JSON.parse(localStorage.getItem('dk_dp_url')||'""')||''; }catch(e){} if(!/^https?:/.test(u)) u='https://baris-ogretmen.github.io/dersss-programimm/';
+  window.velivAc=function(gi,tid,idx,sc){ var u=''; try{ u=JSON.parse(localStorage.getItem('dk_dp_url')||'""')||''; }catch(e){} if(!/^https?:\/\/[^\s]+\/dersss-programimm\/?(index\.html)?$/i.test(String(u).split('#')[0].split('?')[0])) u='https://baris-ogretmen.github.io/dersss-programimm/';
     var w=document.getElementById('dpVeliPano'); if(w) w.remove(); w=document.createElement('div'); w.id='dpVeliPano'; w.style.cssText='position:fixed;inset:0;z-index:2147482500;background:#0b1020;display:flex;flex-direction:column';
     w.innerHTML='<div style="display:flex;gap:10px;align-items:center;padding:8px 14px;background:linear-gradient(90deg,#16a34a,#0ea5e9);color:#fff;font-weight:900;font-size:16px"><span style="flex:1">📤 Okula gönder · video + oyunlar + araç + konu videosu + film tek pakette — kontrol et, “Değişim’e gönder”e bas. Ders işlendi sayıldı ✅</span><button data-k style="border:0;border-radius:999px;padding:8px 16px;background:#facc15;color:#422006;font-weight:900;font-size:16px;cursor:pointer">✕ Kapat (Esc)</button></div><iframe style="flex:1;border:0;background:#fff" src="'+esc(String(u).split('#')[0])+'#veliv='+encodeURIComponent(gi+'|'+tid+'|'+idx+(sc?'|'+sc:''))+'"></iframe>';
     var kap=function(){ w.remove(); removeEventListener('keydown',tu,true); removeEventListener('message',ms); }, tu=function(e){ if(e.key==='Escape'&&!(document.activeElement&&document.activeElement.tagName==='IFRAME')){ e.stopImmediatePropagation(); kap(); } },
@@ -9459,6 +9459,10 @@ try{ APP.onceki={surum:'23',satir:9671,kb:1392}; APP.surum='24'; APP.tarih='10.1
 try{ APP.onceki={surum:'24',satir:9716,kb:1398}; APP.surum='25'; APP.tarih='10.12.2026'; APP.satir=9718; APP.kb=1398;
   APP.yenilikler.unshift('📓 Sınıf Defteri cümleleri tek akıcı cümle: “Yapay Zekâ Nedir?” konusu tanıtılıp “yapay zekâyı basitçe tanımlar” kazanımı üzerinde çalışıldı.');
   ZSTD_SURUM='25'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='25'; }catch(e){}
+/* ===== Sürüm 26 (10 Aralık 2026) — 🩹 Okula gönder önizlemesi her zaman doğru Ders Programım adresiyle (404 olmaz) ===== */
+try{ APP.onceki={surum:'25',satir:9718,kb:1398}; APP.surum='26'; APP.tarih='10.12.2026'; APP.satir=9722; APP.kb=1399;
+  APP.yenilikler.unshift('🩹 “📤 Okula gönder” önizlemesi kayıtlı adres yanlış olsa bile doğru Ders Programım’ı açar (404 olmaz)');
+  ZSTD_SURUM='26'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='26'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
