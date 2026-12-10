@@ -9451,6 +9451,10 @@ try{ APP.onceki={surum:'21',satir:9538,kb:1374}; APP.surum='22'; APP.tarih='08.1
 try{ APP.onceki={surum:'22',satir:9667,kb:1391}; APP.surum='23'; APP.tarih='08.12.2026'; APP.satir=9671; APP.kb=1392;
   APP.yenilikler.unshift('📓 Sınıf Defteri artık yıl sonuna (25 Haziran 2027) kadar: 41 hafta, yarıyıl ve ara tatiller, Yılbaşı · 23 Nisan · 19 Mayıs · Kurban Bayramı kendiliğinden; açılınca bu haftaya gider, 📍 Bu haftaya git');
   ZSTD_SURUM='23'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='23'; }catch(e){}
+/* ===== Sürüm 24 (10 Aralık 2026) — 🎬 Ders Saati “İşledim” → video kendiliğinden hazırlanır, veli önizlemesi kendiliğinden açılır ===== */
+try{ APP.onceki={surum:'23',satir:9671,kb:1392}; APP.surum='24'; APP.tarih='10.12.2026'; APP.satir=9716; APP.kb=1398;
+  APP.yenilikler.unshift('🎬 Tahtada “✅ İşledim” → Ders Planı o dersi açar, ⚡ Sözün Özü videosu kendiliğinden hazırlanır, hazır olunca veli önizlemesi (video + oyunlar + araç + film) kendiliğinden gelir; sen yalnız “📤 Değişim’e gönder”e basarsın. Video olmazsa önizleme videosuz açılır.');
+  ZSTD_SURUM='24'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='24'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
@@ -9665,6 +9669,47 @@ try{ APP.onceki={surum:'22',satir:9667,kb:1391}; APP.surum='23'; APP.tarih='08.1
   /* Plan araç çubuğundaki "📒 Sınıf Defteri" artık bu yeni görünümü açar; eski haftalık tablo içeriden "📒 Eski görünüm" ile açılır (silinmedi) */
   try{ if(typeof defterAc==='function'&&!window.defterAcEski){ window.defterAcEski=defterAc; defterAc=function(){ ac(); }; window.defterAc=defterAc; } }catch(e){}
   if(/[#&]defter\b/.test(location.hash||'')) setTimeout(ac,800);
+})();
+</script>
+<script id="isledimVideoModul">
+/* ===== Sürüm 24 (10 Aralık 2026) — 🎬 Ders Saati “✅ İşledim” → #isledim=gi|ders|sıra|sınıf
+   Ders Planı açılınca: ⚡ Sözün Özü videosu kendiliğinden hazırlanır → hazır olunca “📤 Okula gönder” kendiliğinden basılır →
+   veli önizlemesi (video + oyunlar + araç + konu videosu + film) açılır → Barış “Değişim’e gönder”e basar.
+   Video hazırlanamazsa (4 dk) ya da “⏭ Videosuz devam” denirse önizleme videosuz açılır. Var olan hiçbir akış değişmedi. ===== */
+(function(){
+  var OTO=null, ZAMAN=null;
+  function bant(m,dugme){ var b=document.getElementById('isvBant'); if(!b){ b=document.createElement('div'); b.id='isvBant';
+      b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:2147482600;background:#0f172a;color:#fff;border:2px solid #22c55e;border-radius:16px;padding:10px 14px;font-weight:900;font-size:16px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:94vw;font-family:inherit';
+      document.body.appendChild(b); }
+    b.innerHTML='<span style="flex:1">'+m+'</span>'+(dugme?'<button data-isv-vs style="border:0;border-radius:999px;padding:8px 14px;background:#facc15;color:#422006;font-weight:900;font-size:14px;cursor:pointer">⏭ Videosuz devam</button><button data-isv-x style="border:0;border-radius:999px;padding:8px 12px;background:rgba(255,255,255,.15);color:#fff;font-weight:900;font-size:14px;cursor:pointer">✕</button>':'');
+    var v=b.querySelector('[data-isv-vs]'); if(v) v.onclick=function(){ videosuz(); };
+    var x=b.querySelector('[data-isv-x]'); if(x) x.onclick=function(){ bitir(); }; }
+  function bantKaldir(){ var b=document.getElementById('isvBant'); if(b) b.remove(); }
+  function bitir(){ OTO=null; clearTimeout(ZAMAN); bantKaldir(); }
+  function sinifAd(o){ var sc=o.sc||''; if(!sc){ try{ sc=tahtaSinifAdi(o.gi)||''; }catch(e){} } return sc; }
+  function videosuz(){ if(!OTO) return; var o=OTO; bitir(); try{ var v=document.getElementById('vsOv')||document.querySelector('.vs-ov'); }catch(e){} try{ velivAc(o.gi,o.k,o.i,sinifAd(o)); }catch(e){ toast('Veli önizlemesi açılamadı','err'); } }
+  function basla(gi,k,i,sc){ if(OTO&&OTO.gi===gi&&OTO.k===k&&OTO.i===i&&Date.now()-OTO.t<5*60000) return;
+    OTO={gi:gi,k:k,i:i,sc:sc||'',t:Date.now(),gitti:false}; clearTimeout(ZAMAN);
+    bant('🎬 '+(sc||'Ders')+' işlendi · ⚡ Sözün Özü videosu hazırlanıyor… hazır olunca veli önizlemesi kendiliğinden açılacak',true);
+    setTimeout(function(){ try{ if(typeof vsHizliAc==='function') vsHizliAc(gi,k,i); else videosuz(); }catch(e){ videosuz(); } },700);
+    ZAMAN=setTimeout(function(){ if(OTO&&!OTO.gitti){ toast('⏳ Video zamanında hazırlanamadı — önizleme videosuz açılıyor','info',4000); videosuz(); } },240000); }
+  /* ses/internet hatasında 4 dk bekleme: video stüdyosu hata gösterip durduysa hemen videosuz devam */
+  setInterval(function(){ try{ if(!OTO||OTO.gitti||Date.now()-OTO.t<6000) return; var d=document.getElementById('vsDur'), t=(d&&d.textContent)||'';
+      if(/⚠️/.test(t)&&window.VS&&!VS.calisiyor&&!VS.blob){ OTO.hata=(OTO.hata||0)+1; if(OTO.hata>=2){ toast('⚠️ Video hazırlanamadı ('+t.replace(/^⚠️\s*/,'').slice(0,60)+') — veli önizlemesi videosuz açılıyor','info',5000); videosuz(); } } }catch(e){} },3000);
+  /* video hazır → kendiliğinden “📤 Okula gönder” */
+  try{ if(typeof vsSonucCiz==='function'){ var _sc=vsSonucCiz;
+    vsSonucCiz=function(){ var r=_sc.apply(this,arguments);
+      try{ if(OTO&&!OTO.gitti&&VS&&VS.blob&&+VS.gi===OTO.gi&&VS.tid===OTO.k&&+VS.idx===OTO.i){ OTO.gitti=true; clearTimeout(ZAMAN); bant('✅ Video hazır → veli önizlemesi açılıyor…',false);
+          setTimeout(function(){ try{ vsOkulaGonder(VS.blob,VS.mime,VS.sure,null); }catch(e){ videosuz(); } setTimeout(function(){ OTO=null; bantKaldir(); },1500); },700); } }catch(e){}
+      return r; }; } }catch(e){}
+  function hashBak(){ try{ var h=decodeURIComponent(location.hash||''); var m=/^#isledim=(\d+)\|([a-z]+)\|(\d+)(?:\|(.*))?$/.exec(h); if(!m) return;
+      var gi=+m[1], k=m[2], i=+m[3], sc=m[4]||'';
+      try{ if(typeof ilrDone==='function'&&!ilrDone(gi,k,i)&&typeof ilrToggle==='function') ilrToggle(gi,k,i); }catch(e){}
+      try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+      setTimeout(function(){ basla(gi,k,i,sc); },600); }catch(e){} }
+  window.addEventListener('hashchange',hashBak);
+  if(document.readyState==='complete') setTimeout(hashBak,900); else window.addEventListener('load',function(){ setTimeout(hashBak,900); });
+  window.isledimVideoBasla=basla;
 })();
 </script>
 </body>
