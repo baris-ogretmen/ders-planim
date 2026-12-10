@@ -9455,6 +9455,10 @@ try{ APP.onceki={surum:'22',satir:9667,kb:1391}; APP.surum='23'; APP.tarih='08.1
 try{ APP.onceki={surum:'23',satir:9671,kb:1392}; APP.surum='24'; APP.tarih='10.12.2026'; APP.satir=9716; APP.kb=1398;
   APP.yenilikler.unshift('🎬 Tahtada “✅ İşledim” → Ders Planı o dersi açar, ⚡ Sözün Özü videosu kendiliğinden hazırlanır, hazır olunca veli önizlemesi (video + oyunlar + araç + film) kendiliğinden gelir; sen yalnız “📤 Değişim’e gönder”e basarsın. Video olmazsa önizleme videosuz açılır.');
   ZSTD_SURUM='24'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='24'; }catch(e){}
+/* ===== Sürüm 25 (10 Aralık 2026) — 📓 Sınıf Defteri: her satır TEK akıcı cümle ===== */
+try{ APP.onceki={surum:'24',satir:9716,kb:1398}; APP.surum='25'; APP.tarih='10.12.2026'; APP.satir=9718; APP.kb=1398;
+  APP.yenilikler.unshift('📓 Sınıf Defteri cümleleri tek akıcı cümle: “Yapay Zekâ Nedir?” konusu tanıtılıp “yapay zekâyı basitçe tanımlar” kazanımı üzerinde çalışıldı.');
+  ZSTD_SURUM='25'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='25'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
@@ -9575,17 +9579,15 @@ try{ APP.onceki={surum:'23',satir:9671,kb:1392}; APP.surum='24'; APP.tarih='10.1
   function temiz(t){ return String(t||'').replace(/\s+/g,' ').replace(/[.。]\s*$/,'').trim(); }
   function konuAd(se){ try{ return uniteAd(se); }catch(e){ return String((se&&(se.u||se.k))||''); } }
   function asama(se){ var t=String((se&&se.k)||''); if(/·\s*(Keşfediyoruz|Keşfet)\s*$/.test(t)) return 'k'; if(/·\s*(Oynuyoruz|Uygula)\s*$/.test(t)) return 'u'; if(/·\s*(Üretiyoruz|Üret & Paylaş)\s*$/.test(t)) return 'p'; return ''; }
-  /* kısa yüklem: konu + aşama */
-  function kisaYuk(K,a){ return a==='k'?'“'+K+'” konusuna giriş yapıldı':a==='u'?'“'+K+'” konusunda oyun ve uygulama çalışmaları yapıldı':a==='p'?'“'+K+'” konusunda ürün çalışması yapıldı ve paylaşıldı':'“'+K+'” konusu işlendi'; }
-  function uzunCumle(K,z,a){ if(!z) return kisaYuk(K,a)+'.';
-    if(a==='k') return '“'+K+'” konusu tanıtıldı; “'+z+'” kazanımına yönelik keşif etkinlikleri yapıldı.';
-    if(a==='u') return '“'+K+'” konusunda oyun ve uygulama çalışmalarıyla “'+z+'” kazanımı pekiştirildi.';
-    if(a==='p') return '“'+K+'” konusunda öğrenciler ürün oluşturup paylaştı; “'+z+'” kazanımı değerlendirildi.';
-    return '“'+K+'” konusu işlendi; “'+z+'” kazanımına yönelik etkinlikler yapıldı.'; }
+  /* Sürüm 25: TEK AKICI CÜMLE (Barış: "konusu tanıtılıp … kazanımı çalışıldı" gibi, noktalı virgül yok) */
+  function kucuk(z){ z=String(z||'').trim(); return z?z.charAt(0).toLocaleLowerCase('tr')+z.slice(1):''; }
+  function ip(K,a){ return a==='k'?'“'+K+'” konusu tanıtılıp':a==='u'?'“'+K+'” konusu oyun ve uygulamalarla pekiştirilip':a==='p'?'“'+K+'” konusunda ürün oluşturulup paylaşılarak':'“'+K+'” konusu işlenip'; }
+  function kisaYuk(K,a){ return a==='k'?'“'+K+'” konusu tanıtıldı':a==='u'?'“'+K+'” konusu oyun ve uygulamalarla pekiştirildi':a==='p'?'“'+K+'” konusunda ürün oluşturulup paylaşıldı':'“'+K+'” konusu işlendi'; }
+  function uzunCumle(K,z,a){ if(!z) return kisaYuk(K,a)+'.'; return ip(K,a)+' “'+kucuk(z)+'” kazanımı üzerinde çalışıldı.'; }
   var DERSDE={robokod:'Robotik-Kodlama dersinde',satranc:'Satranç dersinde',yz:'Yapay Zekâ dersinde',akil:'Akıl-Zekâ Oyunlarında',kocluk:'Eğitim koçluğunda'};
   function cumle(g,ks,idx,kisa){ var par=[]; ks.forEach(function(k){ var se=seans(g,k,idx); if(!se) return; par.push({k:k,ka:konuAd(se),z:temiz(se.z),a:asama(se)}); }); if(!par.length) return '';
     if(par.length===1){ var p=par[0]; return kisa?kisaYuk(p.ka,p.a)+'.':uzunCumle(p.ka,p.z,p.a); }
-    return par.map(function(p,i){ return DERSDE[p.k]+' '+kisaYuk(p.ka,p.a); }).join('; ')+'.'; }
+    return par.map(function(p,i){ return DERSDE[p.k]+' '+(i<par.length-1?ip(p.ka,p.a):kisaYuk(p.ka,p.a)); }).join(', ')+'.'; }
   function haftalar(ad,kisa){ var g=gi(ad), S=saatler(ad), bas=donemBas(), bugun=new Date(), out=[], dersHafta=0, say={};
     var SON=new Date('2027-06-25T23:00:00'); for(var w=0;w<46;w++){ var pz=new Date(bas); pz.setDate(pz.getDate()+w*7); if(pz>SON) break; var cu=new Date(pz); cu.setDate(cu.getDate()+4);
       var pk=key(pz), ara=araTatil(pk)&&araTatil(key(cu)); var H={no:w+1,pz:pz,cu:cu,ara:ara,satir:[],gelecek:false};
