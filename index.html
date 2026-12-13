@@ -7344,16 +7344,18 @@ function otoIsaretle(key,d){ try{ var a=LS.get('dk_hp_log',{})||{}, w='w'+hpTari
 function otoBugunBitti(n){ var dk=n.getHours()*60+n.getMinutes(), bugun=new Date(n); bugun.setHours(12,0,0,0); var bs=otoKapali(bugun)?[]:otoGunSaatleri(bugun), dersVar=otoSiniflar(bugun).length>0;
   return bs.length?dk>=Math.max.apply(null,bs.map(function(x){ return x[1]; })):(dersVar?dk>=16*60:dk>=15*60); }
 /* Şu an hangi günün hatırlatması hazırlanmalı? (yoksa null) */
+/* Barış (13 Aralık 2026): "bu hafta gitmesin, zaten göndermişim" — 14–18 Aralık hatırlatmaları otomatik GÖNDERİLMEZ (sabah telafisi de yok). 21 Aralık'tan itibaren normal. */
+var OTO_ATLA_SABIT={'2026-12-14':1,'2026-12-15':1,'2026-12-16':1,'2026-12-17':1,'2026-12-18':1};
 function otoHedef(simdi){ var n=simdi||new Date(), dk=n.getHours()*60+n.getMinutes(); var bugun=new Date(n); bugun.setHours(12,0,0,0);
   var bs=otoKapali(bugun)?[]:otoGunSaatleri(bugun), bk=hpTarihKey(bugun);
   /* 1) Sabah telafisi: bugünün hatırlatması gitmemişse — en geç 08:30 ve ilk derse 30+ dk varken (çocuk evden çıkmadan) */
-  if(otoSiniflar(bugun).length&&!otoGonderildi(bk)&&!otoAtlandi('hat_'+bk)){ var ilk=bs.length?Math.min.apply(null,bs.map(function(x){ return x[0]; })):9*60+30; if(dk>=5*60+30&&dk<=Math.min(ilk-30,8*60+30)) return {d:bugun,key:bk,bugun:true}; /* gece yarısı gitmesin: 05:30’dan önce telafi yok */ }
+  if(otoSiniflar(bugun).length&&!OTO_ATLA_SABIT[bk]&&!otoGonderildi(bk)&&!otoAtlandi('hat_'+bk)){ var ilk=bs.length?Math.min.apply(null,bs.map(function(x){ return x[0]; })):9*60+30; if(dk>=5*60+30&&dk<=Math.min(ilk-30,8*60+30)) return {d:bugun,key:bk,bugun:true}; /* gece yarısı gitmesin: 05:30’dan önce telafi yok */ }
   /* 2) Sıradaki ders günü: bugünün dersleri bittiyse (ders yoksa 15:00’ten sonra) */
   if(!otoBugunBitti(n)) return null;
   /* Sürüm 27 (13 Aralık 2026, Barış: "Cuma günü Pazartesi'nin bildirimi gitti, çok erken"): hatırlatma YALNIZ dersten BİR ÖNCEKİ GÜN hazırlanır.
      Pazartesi dersi → Pazar akşamı hazırlanır ve 18:45'te açılır; Cuma/Cumartesi hiçbir şey hazırlanmaz, sistemde günlerce bekleyen kayıt olmaz. */
   var d=new Date(bugun); d.setDate(d.getDate()+1); if(!otoSiniflar(d).length) return null;
-  var k=hpTarihKey(d); return (otoGonderildi(k)||otoAtlandi('hat_'+k))?null:{d:d,key:k,bugun:false}; }
+  var k=hpTarihKey(d); if(OTO_ATLA_SABIT[k]) return null; return (otoGonderildi(k)||otoAtlandi('hat_'+k))?null:{d:d,key:k,bugun:false}; }
 /* Haftalık özet zamanı mı? Cuma (dersler bitince) · Cumartesi · Pazar */
 function otoOzetHedef(simdi){ var n=simdi||new Date(), g=n.getDay(); if(!(g===6||g===0||(g===5&&otoBugunBitti(n)))) return null;
   var pz=hpPzt(n), key=hpTarihKey(pz); if(otoAtlandi('ozet_'+key)) return null;
@@ -9469,6 +9471,10 @@ try{ APP.onceki={surum:'25',satir:9718,kb:1398}; APP.surum='26'; APP.tarih='10.1
 try{ APP.onceki={surum:'26',satir:9722,kb:1399}; APP.surum='27'; APP.tarih='13.12.2026'; APP.satir=9794; APP.kb=1410;
   APP.yenilikler.unshift('⏰ Ders günü hatırlatması artık yalnız dersten BİR ÖNCEKİ GÜN hazırlanır (Pazartesi → Pazar akşamı); Cuma günü erken kayıt oluşmaz','📬 Veli hatırlatmaları: bekleyen ve velilerde görünen hatırlatmaları gör, metni düzenle, saatini değiştir, hemen aç, iptal et (Ders Saati ve Ders Programım’dan da açılır)','📓 Sınıf Defteri 8A: Eğitim Koçluğu + Robotik ve Kodlama, dönem başından sonuna');
   ZSTD_SURUM='27'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='27'; }catch(e){}
+/* ===== Sürüm 28 (13 Aralık 2026) — bu hafta (14–18 Aralık) otomatik hatırlatma yok ===== */
+try{ APP.onceki={surum:'27',satir:9794,kb:1410}; APP.surum='28'; APP.tarih='13.12.2026'; APP.satir=9800; APP.kb=1410;
+  APP.yenilikler.unshift('⏸️ 14–18 Aralık haftası otomatik ders günü hatırlatması gönderilmez (Barış elle gönderdi); 20 Aralık Pazar akşamından itibaren normal');
+  ZSTD_SURUM='28'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='28'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
