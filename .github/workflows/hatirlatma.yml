@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: "11 4 * * 1-5"    # 07:11 · sabah telafisi (bugünün hatırlatması gitmediyse, ilk dersten önce)
     - cron: "41 4 * * 1-5"    # 07:41 · sabah telafisi yedeği
+    - cron: "23 6 * * 0-4"    # 09:23 ┐ Sürüm 30 · erken kapılar (GitHub saatlerce geciktirebiliyor):
+    - cron: "53 8 * * 0-4"    # 11:53 │ erken başlayan görev de NÖBETE geçer, ders bitene kadar
+    - cron: "23 10 * * 0-4"   # 13:23 ┘ bekler, sonra hazırlar (Pazar 15:00, hafta içi son ders)
     - cron: "7 12 * * 0-5"    # 15:07 ┐
     - cron: "37 12 * * 0-5"   # 15:37 │
     - cron: "7 13 * * 0-5"    # 16:07 │ nöbet kapıları: hangisi önce çalışırsa
@@ -31,7 +34,7 @@ concurrency:
 jobs:
   calistir:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -11,7 +11,7 @@ KASA = "https://baris-kasa.barilkay466.workers.dev"
 DENEME = os.environ.get("DENEME", "0") == "1"
 # Uyarı bildirimleri günde bir kez (16:13 görevinde ya da elle çalıştırınca) gitsin; dört görevin hepsinde tekrar etmesin.
 ZAMAN = os.environ.get("ZAMAN", "")
-UYARI_GUNU = (ZAMAN == "" or not ZAMAN.startswith(("11 4", "41 4", "3 16", "33 16")))  # öğleden sonra kapılarının ilk turu (nöbet sonraki turlarda kapatır)
+UYARI_GUNU = (ZAMAN == "" or not ZAMAN.startswith(("11 4", "41 4", "3 16", "33 16", "53 8", "23 10")))  # öğleden sonra kapılarının ilk turu (nöbet sonraki turlarda kapatır)
 
 def istek(url, veri=None, baslik=None):
     b = {"Content-Type": "application/json"}; b.update(baslik or {})
@@ -118,13 +118,14 @@ def nobet():
             print("nöbet bitti: hatırlatma velilere açıldı, bildirim gitti"); break
         if time.gmtime(time.time() + 3 * 3600).tm_wday == 4 and dk >= 17 * 60:
             print("Cuma: Pazartesi'nin hatırlatması hazırlandıysa Pazar 18:45'te açılır; Pazar nöbeti de bakar"); break
-        if dk >= 19 * 60 + 35 or time.time() - bas > 270 * 60:
+        if dk >= 19 * 60 + 35 or time.time() - bas > 330 * 60:
             print("nöbet süresi doldu"); break
         time.sleep(8 * 60)
     return kod
 
 if __name__ == "__main__":
     # Öğleden sonra (14:30–19:35 TR) zamanlanmış görev → nöbet; diğer saatler ve elle çalıştırma → tek tur
-    if ZAMAN and not DENEME and 14 * 60 + 30 <= tr_dk() < 19 * 60 + 35:
+    # Sürüm 30: erken kapılar (09:23 / 11:53 / 13:23) da nöbete geçer — gecikmeli bile gelse akşama kadar bekler
+    if ZAMAN and not DENEME and 9 * 60 <= tr_dk() < 19 * 60 + 35 and not ZAMAN.startswith(("11 4", "41 4")):
         sys.exit(nobet())
     sys.exit(main())
