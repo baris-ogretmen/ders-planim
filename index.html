@@ -7344,8 +7344,8 @@ function otoIsaretle(key,d){ try{ var a=LS.get('dk_hp_log',{})||{}, w='w'+hpTari
 function otoBugunBitti(n){ var dk=n.getHours()*60+n.getMinutes(), bugun=new Date(n); bugun.setHours(12,0,0,0); var bs=otoKapali(bugun)?[]:otoGunSaatleri(bugun), dersVar=otoSiniflar(bugun).length>0;
   return bs.length?dk>=Math.max.apply(null,bs.map(function(x){ return x[1]; })):(dersVar?dk>=16*60:dk>=15*60); }
 /* Şu an hangi günün hatırlatması hazırlanmalı? (yoksa null) */
-/* Barış (13 Aralık 2026): "bu hafta gitmesin, zaten göndermişim" — 14–18 Aralık hatırlatmaları otomatik GÖNDERİLMEZ (sabah telafisi de yok). 21 Aralık'tan itibaren normal. */
-var OTO_ATLA_SABIT={'2026-12-14':1,'2026-12-15':1,'2026-12-16':1,'2026-12-17':1,'2026-12-18':1};
+/* Elle atlanacak günler (boş = her gün normal). */
+var OTO_ATLA_SABIT={}; /* Sürüm 29: Barış vazgeçti — bu hafta da normal gider (yanlış anlaşılmıştı). Gerekirse buraya 'YYYY-AA-GG':1 eklenir. */
 function otoHedef(simdi){ var n=simdi||new Date(), dk=n.getHours()*60+n.getMinutes(); var bugun=new Date(n); bugun.setHours(12,0,0,0);
   var bs=otoKapali(bugun)?[]:otoGunSaatleri(bugun), bk=hpTarihKey(bugun);
   /* 1) Sabah telafisi: bugünün hatırlatması gitmemişse — en geç 08:30 ve ilk derse 30+ dk varken (çocuk evden çıkmadan) */
@@ -9475,6 +9475,10 @@ try{ APP.onceki={surum:'26',satir:9722,kb:1399}; APP.surum='27'; APP.tarih='13.1
 try{ APP.onceki={surum:'27',satir:9794,kb:1410}; APP.surum='28'; APP.tarih='13.12.2026'; APP.satir=9800; APP.kb=1410;
   APP.yenilikler.unshift('⏸️ 14–18 Aralık haftası otomatik ders günü hatırlatması gönderilmez (Barış elle gönderdi); 20 Aralık Pazar akşamından itibaren normal');
   ZSTD_SURUM='28'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='28'; }catch(e){}
+/* ===== Sürüm 29 (13 Aralık 2026) — bu hafta da normal: atlama kaldırıldı ===== */
+try{ APP.onceki={surum:'28',satir:9800,kb:1411}; APP.surum='29'; APP.tarih='13.12.2026';
+  APP.yenilikler.unshift('↩️ 14–18 Aralık atlaması kaldırıldı: bu hafta da hatırlatmalar normal gider (Pazartesi’ninki zaten gittiği için tekrar gitmez)');
+  ZSTD_SURUM='29'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='29'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
