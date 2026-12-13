@@ -7350,8 +7350,10 @@ function otoHedef(simdi){ var n=simdi||new Date(), dk=n.getHours()*60+n.getMinut
   if(otoSiniflar(bugun).length&&!otoGonderildi(bk)&&!otoAtlandi('hat_'+bk)){ var ilk=bs.length?Math.min.apply(null,bs.map(function(x){ return x[0]; })):9*60+30; if(dk>=5*60+30&&dk<=Math.min(ilk-30,8*60+30)) return {d:bugun,key:bk,bugun:true}; /* gece yarısı gitmesin: 05:30’dan önce telafi yok */ }
   /* 2) Sıradaki ders günü: bugünün dersleri bittiyse (ders yoksa 15:00’ten sonra) */
   if(!otoBugunBitti(n)) return null;
-  var ara=false; for(var i=1;i<=4;i++){ var d=new Date(bugun); d.setDate(d.getDate()+i); if(!otoSiniflar(d).length){ var g=d.getDay(); if(g>=1&&g<=5&&!otoKapali(d)) ara=true; continue; } if(ara) return null; /* arada okul günü var: bir gün önce hazırlanır */ var k=hpTarihKey(d); return (otoGonderildi(k)||otoAtlandi('hat_'+k))?null:{d:d,key:k,bugun:false}; }
-  return null; }
+  /* Sürüm 27 (13 Aralık 2026, Barış: "Cuma günü Pazartesi'nin bildirimi gitti, çok erken"): hatırlatma YALNIZ dersten BİR ÖNCEKİ GÜN hazırlanır.
+     Pazartesi dersi → Pazar akşamı hazırlanır ve 18:45'te açılır; Cuma/Cumartesi hiçbir şey hazırlanmaz, sistemde günlerce bekleyen kayıt olmaz. */
+  var d=new Date(bugun); d.setDate(d.getDate()+1); if(!otoSiniflar(d).length) return null;
+  var k=hpTarihKey(d); return (otoGonderildi(k)||otoAtlandi('hat_'+k))?null:{d:d,key:k,bugun:false}; }
 /* Haftalık özet zamanı mı? Cuma (dersler bitince) · Cumartesi · Pazar */
 function otoOzetHedef(simdi){ var n=simdi||new Date(), g=n.getDay(); if(!(g===6||g===0||(g===5&&otoBugunBitti(n)))) return null;
   var pz=hpPzt(n), key=hpTarihKey(pz); if(otoAtlandi('ozet_'+key)) return null;
@@ -9463,6 +9465,10 @@ try{ APP.onceki={surum:'24',satir:9716,kb:1398}; APP.surum='25'; APP.tarih='10.1
 try{ APP.onceki={surum:'25',satir:9718,kb:1398}; APP.surum='26'; APP.tarih='10.12.2026'; APP.satir=9722; APP.kb=1399;
   APP.yenilikler.unshift('🩹 “📤 Okula gönder” önizlemesi kayıtlı adres yanlış olsa bile doğru Ders Programım’ı açar (404 olmaz)');
   ZSTD_SURUM='26'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='26'; }catch(e){}
+/* ===== Sürüm 27 (13 Aralık 2026) — ⏰ hatırlatma yalnız bir önceki gün · 📬 hatırlatma yöneticisi · 📓 8A Robotik ve Kodlama ===== */
+try{ APP.onceki={surum:'26',satir:9722,kb:1399}; APP.surum='27'; APP.tarih='13.12.2026'; APP.satir=9794; APP.kb=1410;
+  APP.yenilikler.unshift('⏰ Ders günü hatırlatması artık yalnız dersten BİR ÖNCEKİ GÜN hazırlanır (Pazartesi → Pazar akşamı); Cuma günü erken kayıt oluşmaz','📬 Veli hatırlatmaları: bekleyen ve velilerde görünen hatırlatmaları gör, metni düzenle, saatini değiştir, hemen aç, iptal et (Ders Saati ve Ders Programım’dan da açılır)','📓 Sınıf Defteri 8A: Eğitim Koçluğu + Robotik ve Kodlama, dönem başından sonuna');
+  ZSTD_SURUM='27'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='27'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
@@ -9578,7 +9584,10 @@ try{ APP.onceki={surum:'25',satir:9718,kb:1398}; APP.surum='26'; APP.tarih='10.1
     return t; }
   /* sınıfın haftalık ders saatleri (güncel programdan) */
   function saatler(ad){ var o=program(), out=[]; if(!o||!o.grid) return out; o.grid.forEach(function(r,d){ (r||[]).forEach(function(c,i){ if(!c) return; var a=c.c+(c.sb&&String(c.c).indexOf(' '+c.sb)<0?' '+c.sb:''); if(a!==ad) return;
-      var donus=/↔/.test(c.s||''); out.push({gun:d,saat:i+1,s:c.s||'',ks:tracks(c.s,gi(ad)),donus:donus}); }); }); return out; }
+      var donus=/↔/.test(c.s||''); out.push({gun:d,saat:i+1,s:c.s||'',ks:tracks(c.s,gi(ad)),donus:donus}); }); });
+    /* Sürüm 27 (13 Aralık 2026, Barış): okulun sınıf defterinde 8A'nın ikinci saati “Robotik ve Kodlama” — aynı gün ikinci Eğitim Koçluğu saati Robotik-Kodlama olarak yazılır (dönem başından sonuna) */
+    if(gi(ad)===8){ var gs={}; out.forEach(function(x){ if(x.ks.length===1&&x.ks[0]==='kocluk'){ gs[x.gun]=(gs[x.gun]||0)+1; if(gs[x.gun]%2===0){ x.ks=['robokod']; x.s='Robotik ve Kodlama'; } } }); }
+    return out; }
   function seans(g,k,i){ try{ return giIle(g,function(){ var l=SEANS[k]||[]; return l.length?l[Math.min(i,l.length-1)]:null; }); }catch(e){ return null; } }
   function temiz(t){ return String(t||'').replace(/\s+/g,' ').replace(/[.。]\s*$/,'').trim(); }
   function konuAd(se){ try{ return uniteAd(se); }catch(e){ return String((se&&(se.u||se.k))||''); } }
@@ -9716,6 +9725,69 @@ try{ APP.onceki={surum:'25',satir:9718,kb:1398}; APP.surum='26'; APP.tarih='10.1
   window.addEventListener('hashchange',hashBak);
   if(document.readyState==='complete') setTimeout(hashBak,900); else window.addEventListener('load',function(){ setTimeout(hashBak,900); });
   window.isledimVideoBasla=basla;
+})();
+</script>
+<script id="bekleyenHatirlatmaModul">
+/* ===== Sürüm 27 · 📬 VELİ HATIRLATMALARI (Barış, 13 Aralık 2026): bekleyen ve son gönderilen “Ders günü hatırlatması”nı gör, düzenle, saatini değiştir, hemen aç ya da iptal et.
+   Ders Planı'nda 📬 düğmesi + #hatirlatmalar · Ders Saati ve Ders Programım'dan aynı adresle açılır. Okulun k12_odevler listesinde yalnız bu kayıtlara dokunur. ===== */
+(function(){
+  var AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'], GN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  function zm(t){ var d=new Date(t); return d.getDate()+' '+AY[d.getMonth()]+' '+GN[d.getDay()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+  function e(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function bizim(o){ return o&&(o.konu==='Ders günü hatırlatması'||o.hatGun); }
+  async function oku(){ var fb=await ekoFb(), sn=await fb.F.getDoc(fb.F.doc(fb.db,'maas_config','k12_odevler')); return {fb:fb,L:(sn.exists()&&sn.data().liste)||[]}; }
+  async function degistir(id,fn){ var r=await oku(), L=r.L.slice(), i=-1; L.forEach(function(o,j){ if(o&&o.id===id) i=j; }); if(i<0) throw new Error('Kayıt bulunamadı (silinmiş olabilir)');
+    var y=fn(Object.assign({},L[i])); if(y===null) L.splice(i,1); else L[i]=y; await r.fb.F.setDoc(r.fb.F.doc(r.fb.db,'maas_config','k12_odevler'),{liste:L},{merge:true}); }
+  var css=document.createElement('style'); css.textContent=
+    '#bhOv{position:fixed;inset:0;z-index:2147482100;background:rgba(2,6,23,.8);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}'+
+    '#bhOv .bh{background:#0f172a;color:#e2e8f0;border:2px solid #38bdf8;border-radius:22px;width:min(900px,100%);max-height:96vh;display:flex;flex-direction:column;overflow:hidden;font-family:inherit}'+
+    '#bhOv .bh-u{display:flex;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(90deg,#0369a1,#38bdf8);color:#fff}#bhOv .bh-u h3{margin:0;flex:1;font-size:20px;font-weight:900}#bhOv .bh-u small{display:block;font-size:12.5px;opacity:.9}'+
+    '#bhOv .bh-x{border:0;background:#0f172a;color:#fff;border-radius:12px;font-weight:900;font-size:15px;padding:10px 14px;cursor:pointer;min-height:44px}'+
+    '#bhOv .bh-i{overflow:auto;padding:10px 14px 16px}'+
+    '#bhOv .bh-g{font-weight:900;font-size:14px;color:#7dd3fc;margin:12px 2px 6px}'+
+    '#bhOv .bh-k{border:1px solid #334155;border-radius:14px;background:#111a2e;margin:8px 0;padding:10px 12px}'+
+    '#bhOv .bh-k.bek{border-color:#f59e0b}#bhOv .bh-k.ac{border-color:#22c55e}'+
+    '#bhOv .bh-b{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:900;font-size:16px}'+
+    '#bhOv .bh-r{font-size:12.5px;font-weight:900;padding:3px 9px;border-radius:999px}'+
+    '#bhOv textarea{width:100%;box-sizing:border-box;min-height:120px;margin-top:8px;border:1px solid #475569;border-radius:10px;background:#0b1222;color:#f8fafc;font:inherit;font-size:16px;line-height:1.45;padding:9px}'+
+    '#bhOv .bh-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}'+
+    '#bhOv .bh-a button{border:0;border-radius:10px;padding:9px 12px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;min-height:42px}'+
+    '#bhOv .bh-a input{font:inherit;font-size:16px;padding:7px 8px;border-radius:10px;border:1px solid #475569;background:#0b1222;color:#fff}'+
+    '#bhOv .bh-bos{padding:18px;color:#94a3b8;text-align:center;font-weight:800}';
+  document.head.appendChild(css);
+  async function ciz(){ var ov=document.getElementById('bhOv'); if(!ov) return; var ic=ov.querySelector('.bh-i'); ic.innerHTML='<div class="bh-bos">⏳ Okuldan okunuyor…</div>';
+    var L=[]; try{ L=(await oku()).L.filter(bizim); }catch(x){ ic.innerHTML='<div class="bh-bos">⚠️ Okul sistemine ulaşılamadı. İnternet bağlantısını kontrol edip 🔄 Yenile’ye dokun.</div>'; return; }
+    var n=Date.now(), bek=L.filter(function(o){ return o.yayin&&o.yayin>n; }).sort(function(a,b){ return a.yayin-b.yayin; }),
+        acik=L.filter(function(o){ return !(o.yayin&&o.yayin>n)&&!(o.bitis&&o.bitis<n); }).sort(function(a,b){ return (b.yayin||b.tarih||0)-(a.yayin||a.tarih||0); });
+    function kart(o,b){ var t=o.yayin||o.tarih||0, dt=new Date(t), tv=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0'), gv=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      return '<div class="bh-k '+(b?'bek':'ac')+'" data-id="'+e(o.id)+'"><div class="bh-b"><span>'+e(o.sinif||'')+'</span><span class="bh-r" style="background:'+(b?'#f59e0b;color:#111':'#16a34a;color:#fff')+'">'+(b?'⏳ '+zm(t)+'’de açılacak':'✅ Velilerde · '+zm(t))+'</span>'+(o.hatGun?'<span style="font-size:13px;color:#94a3b8">ders günü: '+e(o.hatGun)+'</span>':'')+'</div>'+
+        '<textarea aria-label="Hatırlatma metni">'+e(o.detay||'')+'</textarea>'+
+        '<div class="bh-a"><button data-bh="kaydet" style="background:#22c55e;color:#06210f">💾 Metni kaydet</button>'+
+        (b?'<button data-bh="simdi" style="background:#38bdf8;color:#082f49">🚀 Şimdi aç</button><span>⏰</span><input type="date" value="'+gv+'" data-bh-g><input type="time" value="'+tv+'" data-bh-s><button data-bh="saat" style="background:#fde68a;color:#422006">Saati değiştir</button>':'')+
+        '<span style="flex:1"></span><button data-bh="sil" style="background:#fee2e2;color:#991b1b">🗑️ '+(b?'İptal et':'Kaldır')+'</button></div></div>'; }
+    ic.innerHTML='<div class="bh-g">⏳ Bekleyenler (velilere henüz görünmüyor) · '+bek.length+'</div>'+(bek.map(function(o){ return kart(o,true); }).join('')||'<div class="bh-bos">Bekleyen hatırlatma yok.</div>')+
+      '<div class="bh-g">✅ Şu an velilerde görünenler · '+acik.length+'</div>'+(acik.map(function(o){ return kart(o,false); }).join('')||'<div class="bh-bos">Şu an görünen hatırlatma yok.</div>')+
+      '<div style="font-size:12.5px;color:#94a3b8;margin-top:10px;line-height:1.5">ℹ️ Hatırlatma, ders gününden önceki akşam hazırlanır ve 18:45’te velilere açılır. Buradan metni düzeltebilir, saatini değiştirebilir, hemen açabilir ya da iptal edebilirsin. Değişiklik velilerin ekranına hemen yansır.</div>'; }
+  async function islem(b){ var k=b.closest('.bh-k'), id=k&&k.dataset.id, ne=b.dataset.bh; if(!id) return; var es=b.textContent; b.disabled=true; b.textContent='⏳';
+    try{
+      if(ne==='kaydet'){ var t=k.querySelector('textarea').value.trim(); await degistir(id,function(o){ o.detay=t; return o; }); toast('💾 Kaydedildi','ok'); }
+      else if(ne==='simdi'){ await degistir(id,function(o){ delete o.yayin; o.tarih=Date.now(); return o; }); toast('🚀 Velilere açıldı','ok'); }
+      else if(ne==='saat'){ var g=k.querySelector('[data-bh-g]').value, s=k.querySelector('[data-bh-s]').value; var y=new Date(g+'T'+(s||'18:45')+':00').getTime(); if(!y||isNaN(y)) throw new Error('Tarih/saat geçersiz');
+        if(y<=Date.now()){ if(!confirm('Bu saat geçmiş; hatırlatma hemen açılsın mı?')){ b.disabled=false; b.textContent=es; return; } }
+        await degistir(id,function(o){ if(y>Date.now()){ o.yayin=y; o.tarih=y; } else { delete o.yayin; o.tarih=Date.now(); } return o; }); toast('⏰ Saat güncellendi','ok'); }
+      else if(ne==='sil'){ if(!confirm('Bu hatırlatma velilerden kaldırılsın mı?')){ b.disabled=false; b.textContent=es; return; } await degistir(id,function(){ return null; }); toast('🗑️ Kaldırıldı','ok'); }
+      await ciz(); }catch(x){ toast('⚠️ '+((x&&x.message)||'İşlem yapılamadı'),'err',5000); b.disabled=false; b.textContent=es; } }
+  function ac(){ if(document.getElementById('bhOv')){ ciz(); return; } var ov=document.createElement('div'); ov.id='bhOv'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Veli hatırlatmaları');
+    ov.innerHTML='<div class="bh"><div class="bh-u"><div style="font-size:26px">📬</div><h3>Veli hatırlatmaları<small>Bekleyenler · velilerde görünenler — düzenle, saatini değiştir, hemen aç, iptal et</small></h3><button class="bh-x" data-bh-y>🔄 Yenile</button><button class="bh-x" data-bh-k>✕ Kapat</button></div><div class="bh-i"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click',function(ev){ var t=ev.target; if(t===ov||t.closest('[data-bh-k]')){ kapat(); return; } if(t.closest('[data-bh-y]')){ ciz(); return; } var b=t.closest('[data-bh]'); if(b) islem(b); });
+    document.addEventListener('keydown',tus,true); ciz(); }
+  function tus(ev){ if(ev.key==='Escape'&&!(ev.target&&/TEXTAREA|INPUT/.test(ev.target.tagName))){ ev.stopPropagation(); kapat(); } }
+  function kapat(){ var ov=document.getElementById('bhOv'); if(ov) ov.remove(); document.removeEventListener('keydown',tus,true); }
+  window.bekleyenHatirlatmaAc=ac;
+  try{ fabYap({id:'hatirlatmalar',ikon:'📬',etiket:'Veli hatırlatmaları · düzenle / iptal',bayrak:'dk_bh_gizli',tik:function(){ ac(); }}); }catch(x){}
+  function hb(){ if(/^#hatirlatmalar\b/.test(location.hash||'')){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(x){} setTimeout(ac,600); } }
+  window.addEventListener('hashchange',hb); if(document.readyState==='complete') setTimeout(hb,900); else window.addEventListener('load',function(){ setTimeout(hb,900); });
 })();
 </script>
 </body>
