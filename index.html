@@ -4510,10 +4510,13 @@ async function hpHatGonder(){ var d=hpHedefTarih(); var ls=hpGunSiniflari(d); if
       ekoSinifEsle(p.gi,okulS).forEach(function(s,j){ yeni.push({id:'rh'+ts.toString(36)+i+'_'+j, tur:'sinif', sinif:s, ogrenciId:'', ogrenciAd:'', ders:dersAd, konu:'Ders günü hatırlatması', detay:m, ekleyen:'Barış Öğretmen', sonTeslim:'', link:'', resimVar:false, resimTur:'', tarih:ts-(i*10+j), bilgi:true, bitis:bit.getTime(), robotik:true}); if(hedef.indexOf(s)<0) hedef.push(s); }); });
     if(window.DK_HATGUN) yeni.forEach(function(y){ y.hatGun=window.DK_HATGUN; });
     if(window.DK_YAYIN&&window.DK_YAYIN>Date.now()){ yeni.forEach(function(y,i){ y.yayin=window.DK_YAYIN; y.tarih=window.DK_YAYIN-i; }); }
+    /* Sürüm 32: HANGİ yoldan gönderilirse gönderilsin (onay kartı “Gönder”, elle gönder, iki cihaz aynı anda…) gelecek günün hatırlatması
+       velilere bir önceki akşam 18:45'ten ÖNCE açılmaz. Hemen açmak istersen 📬 Hatırlatmalar → “Şimdi aç”. */
+    var _yz=0; try{ if(!(window.DK_YAYIN&&window.DK_YAYIN>Date.now())&&hpTarihKey(d)!==hpTarihKey(new Date())){ var yz=new Date(d); yz.setDate(yz.getDate()-1); yz.setHours(OTO_SAAT,OTO_DK,0,0); if(yz.getTime()>Date.now()){ _yz=yz.getTime(); yeni.forEach(function(y,i){ y.yayin=_yz; y.tarih=_yz-i; }); } } }catch(e){}
     await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion.apply(null,yeni), guncelleme:Date.now()},{merge:true});
     try{ if(Object.keys(RKyeni).length) await F.setDoc(F.doc(fb.db,'maas_config','robotik_hat_konu'),{k:RKyeni,guncelleme:Date.now()},{merge:true}); }catch(e){}
     try{ hpDefterEkle(ls,d); }catch(e){} hpEskiTemizle('k12_odevler');
-    hpLogSet('hat_'+hpTarihKey(d)); HP.hatTarih=''; toast('✅ Hatırlatma gönderildi → '+hedef.join(', ')+' · “🎒 Getir / Unutma!” kutusunda','ok',6000); HP.duzen={}; modalKapat('hpModal');
+    hpLogSet('hat_'+hpTarihKey(d)); HP.hatTarih=''; toast('✅ Hatırlatma hazır → '+hedef.join(', ')+(_yz?' · velilere '+new Date(_yz).toLocaleDateString('tr-TR',{weekday:'long'})+' '+OTO_SAAT_Y+'’da açılacak (hemen açmak için 📬)':' · velilere açıldı'),'ok',7000); HP.duzen={}; modalKapat('hpModal');
   }catch(e){ alert('Gönderilemedi (internet?): '+(e&&e.message||e)); } }
 function hpAc(s){ if(s) HP.sek=s; try{ var gi=document.getElementById('gonderModalIc'); if(gi) gi.innerHTML=''; }catch(e){}
   if(!document.getElementById('hpModal')){ var bg=document.createElement('div'); bg.className='modal-bg'; bg.id='hpModal'; bg.style.zIndex='8990'; bg.innerHTML='<div class="modal" id="hpModalIc" style="max-width:640px"></div>'; bg.addEventListener('click',function(e){ if(e.target===bg) modalKapat('hpModal'); }); document.body.appendChild(bg); }
@@ -8156,7 +8159,7 @@ async function otoTamGonder(b){ var kil=+(LS.get('dk_oto_tam_kilit',0)||0); if(D
     return r; } finally{ LS.set('dk_oto_tam_kilit',0); } }
 (function(){ if(typeof otoHazirla!=='function') return; var eskiH=otoHazirla;
   otoHazirla=async function(){ var L=await eskiH.apply(this,arguments); if(!otoTamMi()) return L; var kalan=[];
-    for(var i=0;i<L.length;i++){ var b=L[i]; if(b.tur!=='hat'){ kalan.push(b); continue; } var r='hata'; try{ r=await otoTamGonder(b); }catch(e){ r='hata:'+((e&&e.message)||e); } if(r==='mesgul'||(r&&r.indexOf('hata')===0)) kalan.push(b); }
+    for(var i=0;i<L.length;i++){ var b=L[i]; if(b.tur!=='hat'){ kalan.push(b); continue; } var r='hata'; try{ r=await otoTamGonder(b); }catch(e){ r='hata:'+((e&&e.message)||e); } if(r&&r.indexOf('hata')===0) kalan.push(b); } /* Sürüm 32: 'mesgul' = başka cihaz şu an gönderiyor → onay kartına düşmez (elle erken gönderilmesin), sonraki turda yine bakılır */
     OTO.bek=kalan; return kalan; };
   if(typeof otoKartHTML==='function'){ var eskiK=otoKartHTML; otoKartHTML=function(){ var h=eskiK.apply(this,arguments); if(!otoAcikMi()) return h; var t=otoTamMi(), son=(LS.get('dk_oto_tam_gunluk',[])||[])[0]; if(t) h=h.replace('Hatırlatma ve haftalık özeti hazırlar, onayına sunar. Sen onaylamadan hiçbir şey gitmez.','Ders günü hatırlatması her akşam '+OTO_SAAT_Y+'’da kendiliğinden gider (sana bildirim gelir); haftalık özeti onayına sunar.');
       return h+'<div style="margin-top:10px;padding:10px;border-radius:12px;background:'+(t?'rgba(34,197,94,.15)':'rgba(255,255,255,.06)')+';border:1px solid '+(t?'#22c55e':'var(--cizgi)')+'"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;line-height:1.45"><b>⚡ Tam otomatik (her akşam '+OTO_SAAT_Y+')</b><br><span style="color:var(--soluk)">'+(t?'Hatırlatma sormadan hazırlanır, ders gününden önceki akşam '+OTO_SAAT_Y+'’da velilere gider (Pazartesi dersi → Pazar akşamı; Cuma ve Cumartesi akşamı gitmez). Resmî tatil ve ara tatillerde gitmez. Hazırlanınca sana bildirim gelir. Haftalık özet yine onayla.':'Kapalı: hatırlatmayı onayına sunarım.')+'</span>'+'</div><button class="btn '+(t?'g':'y')+'" style="padding:8px 12px" onclick="otoTamAyar('+(t?'false':'true')+')">'+(t?'Kapat':'Aç')+'</button></div>'+otoPlanliHTML()+'</div>'; }; }
@@ -9509,6 +9512,11 @@ try{ APP.onceki={surum:'29',satir:9804,kb:1411}; APP.surum='30'; APP.tarih='13.1
 try{ APP.onceki={surum:'30',satir:9813,kb:1415}; APP.surum='31'; APP.tarih='13.12.2026';
   APP.yenilikler.unshift('💻 Robotik-Kodlama planına bilgisayar, tablet ve akıllı tahta kullanımı ünitesi (anaokulu–7. sınıf); sınıf defterinde 14 Aralık’tan itibaren');
   ZSTD_SURUM='31'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='31'; }catch(e){}
+/* ===== Sürüm 32 (14 Aralık 2026) — Salı hatırlatması Pazartesi 16:08'de velilere açıldı (Barış). Kilit: hangi yoldan gönderilirse gönderilsin
+   ertesi günün hatırlatması bir önceki akşam 18:45'ten önce velilere açılmaz; iki cihaz aynı anda çalışınca "meşgul" olan onay kartına düşmez. ===== */
+try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='32'; APP.tarih='14.12.2026';
+  APP.yenilikler.unshift('🔒 Hatırlatma erken açılmaz: hangi yoldan gönderilirse gönderilsin velilere bir önceki akşam 18:45’te açılır (hemen açmak için 📬 Hatırlatmalar → Şimdi aç)');
+  ZSTD_SURUM='32'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='32'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
