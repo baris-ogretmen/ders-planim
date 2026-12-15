@@ -4512,7 +4512,7 @@ async function hpHatGonder(){ var d=hpHedefTarih(); var ls=hpGunSiniflari(d); if
     if(window.DK_YAYIN&&window.DK_YAYIN>Date.now()){ yeni.forEach(function(y,i){ y.yayin=window.DK_YAYIN; y.tarih=window.DK_YAYIN-i; }); }
     /* Sürüm 32: HANGİ yoldan gönderilirse gönderilsin (onay kartı “Gönder”, elle gönder, iki cihaz aynı anda…) gelecek günün hatırlatması
        velilere bir önceki akşam 18:45'ten ÖNCE açılmaz. Hemen açmak istersen 📬 Hatırlatmalar → “Şimdi aç”. */
-    var _yz=0; try{ if(!(window.DK_YAYIN&&window.DK_YAYIN>Date.now())&&hpTarihKey(d)!==hpTarihKey(new Date())){ var yz=new Date(d); yz.setDate(yz.getDate()-1); yz.setHours(OTO_SAAT,OTO_DK,0,0); if(yz.getTime()>Date.now()){ _yz=yz.getTime(); yeni.forEach(function(y,i){ y.yayin=_yz; y.tarih=_yz-i; }); } } }catch(e){}
+    var _yz=0; try{ if(!(window.DK_YAYIN&&window.DK_YAYIN>Date.now())&&hpTarihKey(d)!==hpTarihKey(new Date())){ var yz=new Date(d); yz.setDate(yz.getDate()-1); yz.setHours(OTO_SAAT,OTO_DK,0,0); if(yz.getTime()>Date.now()){ _yz=yz.getTime(); var bt=new Date(d); bt.setHours(23,59,0,0); yeni.forEach(function(y,i){ y.yayin=_yz; y.tarih=_yz-i; if(!(y.bitis>_yz)) y.bitis=bt.getTime(); }); } /* bitiş, açılıştan önce olamaz */ } }catch(e){}
     await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion.apply(null,yeni), guncelleme:Date.now()},{merge:true});
     try{ if(Object.keys(RKyeni).length) await F.setDoc(F.doc(fb.db,'maas_config','robotik_hat_konu'),{k:RKyeni,guncelleme:Date.now()},{merge:true}); }catch(e){}
     try{ hpDefterEkle(ls,d); }catch(e){} hpEskiTemizle('k12_odevler');
@@ -9514,9 +9514,9 @@ try{ APP.onceki={surum:'30',satir:9813,kb:1415}; APP.surum='31'; APP.tarih='13.1
   ZSTD_SURUM='31'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='31'; }catch(e){}
 /* ===== Sürüm 32 (14 Aralık 2026) — Salı hatırlatması Pazartesi 16:08'de velilere açıldı (Barış). Kilit: hangi yoldan gönderilirse gönderilsin
    ertesi günün hatırlatması bir önceki akşam 18:45'ten önce velilere açılmaz; iki cihaz aynı anda çalışınca "meşgul" olan onay kartına düşmez. ===== */
-try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='32'; APP.tarih='14.12.2026';
+try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='33'; APP.tarih='14.12.2026';
   APP.yenilikler.unshift('🔒 Hatırlatma erken açılmaz: hangi yoldan gönderilirse gönderilsin velilere bir önceki akşam 18:45’te açılır (hemen açmak için 📬 Hatırlatmalar → Şimdi aç)');
-  ZSTD_SURUM='32'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='32'; }catch(e){}
+  ZSTD_SURUM='33'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='33'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
