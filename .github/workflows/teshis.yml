@@ -1,0 +1,11 @@
+# 🔎 Hatırlatma teşhisi — yalnız elle çalışır, yalnız okur (hiçbir şey göndermez)
+name: Hatırlatma teşhisi (yalnız okur)
+on:
+  workflow_dispatch:
+jobs:
+  oku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/sunucu/teshis.py
