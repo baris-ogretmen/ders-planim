@@ -4513,7 +4513,11 @@ async function hpHatGonder(){ var d=hpHedefTarih(); var ls=hpGunSiniflari(d); if
     /* Sürüm 32: HANGİ yoldan gönderilirse gönderilsin (onay kartı “Gönder”, elle gönder, iki cihaz aynı anda…) gelecek günün hatırlatması
        velilere bir önceki akşam 18:45'ten ÖNCE açılmaz. Hemen açmak istersen 📬 Hatırlatmalar → “Şimdi aç”. */
     var _yz=0; try{ if(!(window.DK_YAYIN&&window.DK_YAYIN>Date.now())&&hpTarihKey(d)!==hpTarihKey(new Date())){ var yz=new Date(d); yz.setDate(yz.getDate()-1); yz.setHours(OTO_SAAT,OTO_DK,0,0); if(yz.getTime()>Date.now()){ _yz=yz.getTime(); var bt=new Date(d); bt.setHours(23,59,0,0); yeni.forEach(function(y,i){ y.yayin=_yz; y.tarih=_yz-i; if(!(y.bitis>_yz)) y.bitis=bt.getTime(); }); } /* bitiş, açılıştan önce olamaz */ } }catch(e){}
-    await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion.apply(null,yeni), guncelleme:Date.now()},{merge:true});
+    /* Sürüm 34: açılış saati gelmemiş hatırlatma okul listesine HİÇ yazılmaz → “bekleme odası”na (maas_config/robotik_hat_bekleyen) girer;
+       18:45 gelince hatYayinla() okul listesine taşır. Böylece hiçbir uygulama/sunucu onu 18:45'ten önce göremez, bildirim de erken gidemez. */
+    var _yy=(yeni[0]&&yeni[0].yayin)||0;
+    if(_yy>Date.now()+15000) await F.setDoc(F.doc(fb.db,'maas_config',HAT_BEK),{liste:F.arrayUnion.apply(null,yeni), guncelleme:Date.now()},{merge:true});
+    else await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion.apply(null,yeni), guncelleme:Date.now()},{merge:true});
     try{ if(Object.keys(RKyeni).length) await F.setDoc(F.doc(fb.db,'maas_config','robotik_hat_konu'),{k:RKyeni,guncelleme:Date.now()},{merge:true}); }catch(e){}
     try{ hpDefterEkle(ls,d); }catch(e){} hpEskiTemizle('k12_odevler');
     hpLogSet('hat_'+hpTarihKey(d)); HP.hatTarih=''; toast('✅ Hatırlatma hazır → '+hedef.join(', ')+(_yz?' · velilere '+new Date(_yz).toLocaleDateString('tr-TR',{weekday:'long'})+' '+OTO_SAAT_Y+'’da açılacak (hemen açmak için 📬)':' · velilere açıldı'),'ok',7000); HP.duzen={}; modalKapat('hpModal');
@@ -7393,8 +7397,24 @@ async function otoBulutOku(){ try{ var fb=await ekoFb(), F=fb.F, ref=F.doc(fb.db
 function otoBulutYaz(){ (async function(){ try{ var fb=await ekoFb(), F=fb.F; await F.setDoc(F.doc(fb.db,'maas_config',BS_BELGE),{otoHat:otoAyar()},{merge:true}); }catch(e){} })(); }
 async function otoOkulSiniflari(F,fb){ var out=[]; try{ var sn=await F.getDoc(F.doc(fb.db,'maas_config','k12_ogrenciler')); ((sn.exists()&&sn.data().liste)||[]).forEach(function(o){ if(o&&o.sinif&&out.indexOf(o.sinif)<0) out.push(o.sinif); }); }catch(e){} OTO.okulS=out; return out; }
 /* ---- okul sisteminde bu gün için zaten hatırlatması olan sınıflar ---- */
+/* ===== Sürüm 34 · ⏳ BEKLEME ODASI — 18:45'ten önce okul listesine hiçbir hatırlatma yazılmaz ===== */
+var HAT_BEK='robotik_hat_bekleyen';
+async function hatBekOku(fb){ var sn=await fb.F.getDoc(fb.F.doc(fb.db,'maas_config',HAT_BEK)); return (sn.exists()&&sn.data().liste)||[]; }
+/* Saati gelen bekleyenleri okul listesine taşır (aynı kayıt iki kez yazılamaz: arrayUnion aynı nesneyi tekrar eklemez) */
+async function hatYayinla(){ try{ if(/oto-sunucu-deneme/.test(String(location.hash||''))) return 0; if(navigator.onLine===false) return 0;
+    var fb=await ekoFb(), F=fb.F, L=await hatBekOku(fb), n=Date.now(), bk=hpTarihKey(new Date()), hazir=L.filter(function(o){ return o&&(o.yayin||0)<=n+15000; }); if(!hazir.length) return 0;
+    /* ders günü geçmiş olan → velilere gitmez, yalnız odadan silinir. Akşam kimse açık değildi, ders günü sabahı açılıyorsa → “Yarın” “Bugün” olur, saat şimdiye çekilir (gitti bildirimi de gelir) */
+    var gecmis=hazir.filter(function(o){ return o.hatGun&&o.hatGun<bk; }), yayin=hazir.filter(function(o){ return !(o.hatGun&&o.hatGun<bk); }).map(function(o){
+      if(o.hatGun===bk){ var y=Object.assign({},o); y.yayin=n; y.tarih=n; y.detay=String(y.detay||'').replace(/^(\W*)Yarın\b/,'$1Bugün').replace(/\bYarın \(/g,'Bugün ('); return y; } return o; });
+    if(yayin.length) await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion.apply(null,yayin),guncelleme:n},{merge:true});
+    await F.setDoc(F.doc(fb.db,'maas_config',HAT_BEK),{liste:F.arrayRemove.apply(null,hazir),guncelleme:Date.now()},{merge:true});
+    return yayin.length; }catch(e){ return 0; } }
+window.hatYayinla=hatYayinla;
+(function(){ function dene(){ hatYayinla(); } setTimeout(dene,3000); setInterval(dene,90000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(dene,1500); }); })();
 async function otoZatenGiden(d){ var out={okulS:[],giden:{}}; var fb=await ekoFb(), F=fb.F; out.okulS=await otoOkulSiniflari(F,fb);
   var s2=await F.getDoc(F.doc(fb.db,'maas_config','k12_odevler')); var L=(s2.exists()&&s2.data().liste)||[];
+  try{ L=L.concat(await hatBekOku(fb)); }catch(e){} /* Sürüm 34: bekleme odasındakiler de 'gitmiş' sayılır (çift hazırlanmaz) */
   var tarihK='('+new Date(d).toLocaleDateString('tr-TR',{day:'numeric',month:'long'})+')', esik=Date.now()-6*864e5, hk=hpTarihKey(d);
   L.forEach(function(e){ if(!e||e.konu!=='Ders günü hatırlatması'||!e.robotik||(e.tarih||0)<esik) return; var m=String(e.detay||'');
     if((e.hatGun&&e.hatGun===hk)||m.indexOf(tarihK)>=0||(m.indexOf('Bugün (')>=0&&hpTarihKey(new Date(e.tarih))===hk)) out.giden[e.sinif]=1; });
@@ -7484,6 +7504,7 @@ function otoDuzenle(id){ var b=otoBul(id); if(!b) return; otoKartKapat(); try{ i
 var OTOG={liste:[]};
 async function otoGonOku(){ var fb=await ekoFb(), F=fb.F, L=[];
   var s1=await F.getDoc(F.doc(fb.db,'maas_config','k12_odevler')); ((s1.exists()&&s1.data().liste)||[]).forEach(function(e){ if(e&&e.robotik===true&&e.bilgi===true&&e.ekleyen==='Barış Öğretmen') L.push({belge:'k12_odevler',obj:e,t:e.tarih||0,sinif:e.sinif||'',bas:(e.konu||'Hatırlatma')+' — '+String(e.detay||'').split('\n')[0],bitis:e.bitis||0}); });
+  try{ var sB=await F.getDoc(F.doc(fb.db,'maas_config',HAT_BEK)); ((sB.exists()&&sB.data().liste)||[]).forEach(function(e){ if(e&&e.robotik===true&&e.bilgi===true) L.push({belge:HAT_BEK,obj:e,t:e.tarih||0,sinif:e.sinif||'',bas:'⏳ '+(e.konu||'Hatırlatma')+' — '+String(e.detay||'').split('\n')[0],bitis:e.bitis||0}); }); }catch(e){} /* Sürüm 34 */
   var s2=await F.getDoc(F.doc(fb.db,'maas_config','k12_pano')); ((s2.exists()&&s2.data().liste)||[]).forEach(function(e){ if(e&&e.robotik===true&&e.ogretmen==='Barış Öğretmen') L.push({belge:'k12_pano',obj:e,t:e.ts||0,sinif:e.sinif||'',bas:String(e.metin||'').split('\n')[0],bitis:e.bitis||0}); });
   L.sort(function(a,b){ return b.t-a.t; }); OTOG.liste=L.slice(0,80); return OTOG.liste; }
 function otoKalan(b){ if(!b) return '📌 kalıcı'; var f=b-Date.now(); if(f<=0) return '⌛ süresi doldu'; var s=Math.round(f/3600000); return '⏳ '+(s<48?s+' saat':Math.round(s/24)+' gün')+' kaldı'; }
@@ -7513,14 +7534,15 @@ async function otoGonSure(i,v){ var x=OTOG.liste[i]; if(!x||!v) return;
     x.obj=yeni; x.bitis=yeni.bitis; toast('⏳ Süre değişti','ok',2500); otoGonCiz(); }catch(e){ toast('Süre değiştirilemedi; internet bağlantısını kontrol et','err',3500); } }
 async function otoGeriAl(){ var g=(LS.get('dk_oto_hat_gunluk',[])||[])[0]; if(!g) return; if(!window.confirm('Son gönderim ('+g.gun+' → '+(g.sinif||[]).join(', ')+') okul sisteminden geri alınsın mı?\nVeli ve öğrenci ekranından kalkar.')) return;
   try{ var L=await otoGonOku(), a=(g.t0||g.t)-3000, b=g.t+3000, belge=g.tur==='ozet'?'k12_pano':'k12_odevler';
-    var es=L.filter(function(x){ return x.belge===belge&&x.t>=a&&x.t<=b&&(g.tur==='ozet'||x.obj.konu==='Ders günü hatırlatması'); }).map(function(x){ return x.obj; });
+    var sec=L.filter(function(x){ return (x.belge===belge||(g.tur!=='ozet'&&x.belge===HAT_BEK))&&x.t>=a&&x.t<=b&&(g.tur==='ozet'||x.obj.konu==='Ders günü hatırlatması'); }), es=sec.map(function(x){ return x.obj; });
     if(!es.length){ toast('Geri alınacak kayıt bulunamadı (zaten silinmiş olabilir)','info',4000); return; }
-    await otoKayitSil(belge,es); var gl=LS.get('dk_oto_hat_gunluk',[])||[]; gl.shift(); LS.set('dk_oto_hat_gunluk',gl);
+    var e1=sec.filter(function(x){ return x.belge===belge; }).map(function(x){ return x.obj; }), e2=sec.filter(function(x){ return x.belge===HAT_BEK; }).map(function(x){ return x.obj; });
+    if(e1.length) await otoKayitSil(belge,e1); if(e2.length) await otoKayitSil(HAT_BEK,e2); var gl=LS.get('dk_oto_hat_gunluk',[])||[]; gl.shift(); LS.set('dk_oto_hat_gunluk',gl);
     toast('↩️ Geri alındı · '+es.length+' kayıt silindi. Tekrar göndermek istersen ⚡ Hızlı Paylaş’tan elle gönderebilirsin.','ok',6000); otoKartCiz(); otoKartYenile(); if(document.getElementById('otoGon')) otoGonCiz(); }
   catch(e){ toast('Geri alınamadı; internet bağlantısını kontrol et','err',3500); } }
 /* ---- kontrol döngüsü: hazırla → (telefon/bilgisayar) kartı göster · (tahta arka planı) bildirim gönder ---- */
 async function otoKontrol(zorlaAc){ if(OTO.mesgul) return 'mesgul'; if(navigator.onLine===false) return 'cevrimdisi'; OTO.mesgul=true;
-  try{ await otoBulutOku(); if(!otoAcikMi()){ OTO.bek=[]; return 'kapali'; }
+  try{ await otoBulutOku(); try{ await hatYayinla(); }catch(e){} if(!otoAcikMi()){ OTO.bek=[]; return 'kapali'; }
     var L=await otoHazirla();
     if(OTO.cerceve){ var sor=LS.get('dk_oto_sor',{})||{}, yeni=L.filter(function(b){ return !sor[b.id]; });
       if(yeni.length){ yeni.forEach(function(b){ sor[b.id]=Date.now(); }); var ks=Object.keys(sor).sort(function(x,y){ return sor[x]-sor[y]; }); while(ks.length>40) delete sor[ks.shift()]; LS.set('dk_oto_sor',sor);
@@ -8136,6 +8158,7 @@ function otoTatilAdi(d){ var k=hpTarihKey(d); if(OTO_RESMI[k]) return OTO_RESMI[
 async function otoHatIptal(key,sessiz){ try{ var fb=await ekoFb(), F=fb.F, ref=F.doc(fb.db,'maas_config','k12_odevler'), sn=await F.getDoc(ref), L=(sn.exists()&&sn.data().liste)||[];
     var kalan=L.filter(function(o){ return !(o&&o.hatGun===key&&o.konu==='Ders günü hatırlatması'); }); var n=L.length-kalan.length;
     if(n) await F.setDoc(ref,{liste:kalan,guncelleme:Date.now()},{merge:true});
+    try{ var rB=F.doc(fb.db,'maas_config',HAT_BEK), sB=await F.getDoc(rB), LB=(sB.exists()&&sB.data().liste)||[], kB=LB.filter(function(o){ return !(o&&o.hatGun===key&&o.konu==='Ders günü hatırlatması'); }); if(kB.length!==LB.length){ n+=LB.length-kB.length; await F.setDoc(rB,{liste:kB,guncelleme:Date.now()},{merge:true}); } }catch(e){} /* Sürüm 34: bekleyenler de iptal */
     otoAtla('hat_'+key); var g=(LS.get('dk_oto_tam_gunluk',[])||[]).map(function(x){ if(x.key===key) x.iptal=Date.now(); return x; }); LS.set('dk_oto_tam_gunluk',g);
     if(!sessiz) toast(n?'🌨️ İptal edildi — '+n+' hatırlatma okul sisteminden silindi':'Bu güne ait gönderilmiş hatırlatma yoktu; bir daha hazırlanmayacak','ok',5000);
     otoPush('🌨️ Hatırlatma iptal edildi',key+' için ders günü hatırlatması velilere gitmeyecek'+(n?' ('+n+' kayıt silindi)':'')+'.'); try{ otoKartYenile(); }catch(e){} return n; }
@@ -9514,9 +9537,15 @@ try{ APP.onceki={surum:'30',satir:9813,kb:1415}; APP.surum='31'; APP.tarih='13.1
   ZSTD_SURUM='31'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='31'; }catch(e){}
 /* ===== Sürüm 32 (14 Aralık 2026) — Salı hatırlatması Pazartesi 16:08'de velilere açıldı (Barış). Kilit: hangi yoldan gönderilirse gönderilsin
    ertesi günün hatırlatması bir önceki akşam 18:45'ten önce velilere açılmaz; iki cihaz aynı anda çalışınca "meşgul" olan onay kartına düşmez. ===== */
-try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='33'; APP.tarih='14.12.2026';
+try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='32'; APP.tarih='14.12.2026';
   APP.yenilikler.unshift('🔒 Hatırlatma erken açılmaz: hangi yoldan gönderilirse gönderilsin velilere bir önceki akşam 18:45’te açılır (hemen açmak için 📬 Hatırlatmalar → Şimdi aç)');
-  ZSTD_SURUM='33'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='33'; }catch(e){}
+  ZSTD_SURUM='32'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='32'; }catch(e){}
+/* ===== Sürüm 34 (15 Aralık 2026) — Çarşamba hatırlatması Salı 16:01'de Barış'ın telefonuna bildirim olarak düştü. Kayıtlarda açılış saati 18:45 doğruydu
+   (teşhis görevi doğruladı) ama kayıt okul listesine 16:00'da yazıldığı için bir bildirim kaynağı onu hemen yakaladı. Çözüm: “bekleme odası” —
+   kayıt 18:45'e kadar okul listesine hiç yazılmaz; 18:45'te tahta/telefon/sunucu (hangisi açıksa) taşır; kimse yoksa sabah telafisi. (Sürüm 33: elle ileri tarihte bitiş düzeltmesi) ===== */
+try{ APP.onceki={surum:'32',satir:9842,kb:1421}; APP.surum='34'; APP.tarih='15.12.2026';
+  APP.yenilikler.unshift('⏳ Bekleme odası: hatırlatma 18:45’e kadar okul sistemine hiç yazılmaz, 18:45’te açılır — erken bildirim imkânsız');
+  ZSTD_SURUM='34'; if(window.ZSTD_AYAR) window.ZSTD_AYAR.surum='34'; }catch(e){}
 </script>
 <script id="esnekNotModul">
 /* ===== ℹ️ ESNEK PLAN NOTU · Sürüm 2 (Barış, 8 Aralık 2026) — Ders Saati · Ders Planı · Ders Programım'da AYNI kod
@@ -9783,9 +9812,18 @@ try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='33'; APP.tarih='14.1
   function zm(t){ var d=new Date(t); return d.getDate()+' '+AY[d.getMonth()]+' '+GN[d.getDay()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
   function e(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function bizim(o){ return o&&(o.konu==='Ders günü hatırlatması'||o.hatGun); }
-  async function oku(){ var fb=await ekoFb(), sn=await fb.F.getDoc(fb.F.doc(fb.db,'maas_config','k12_odevler')); return {fb:fb,L:(sn.exists()&&sn.data().liste)||[]}; }
-  async function degistir(id,fn){ var r=await oku(), L=r.L.slice(), i=-1; L.forEach(function(o,j){ if(o&&o.id===id) i=j; }); if(i<0) throw new Error('Kayıt bulunamadı (silinmiş olabilir)');
-    var y=fn(Object.assign({},L[i])); if(y===null) L.splice(i,1); else L[i]=y; await r.fb.F.setDoc(r.fb.F.doc(r.fb.db,'maas_config','k12_odevler'),{liste:L},{merge:true}); }
+  /* Sürüm 34: bekleyenler 'bekleme odası'nda (robotik_hat_bekleyen), açılmışlar okul listesinde (k12_odevler) */
+  async function belge(fb,ad){ var sn=await fb.F.getDoc(fb.F.doc(fb.db,'maas_config',ad)); return (sn.exists()&&sn.data().liste)||[]; }
+  async function oku(){ var fb=await ekoFb(), A=await belge(fb,'k12_odevler'), B=[]; try{ B=await belge(fb,HAT_BEK); }catch(e){} return {fb:fb,L:A.concat(B.map(function(o){ return Object.assign({},o,{_bek:1}); }))}; }
+  async function degistir(id,fn){ var fb=await ekoFb(), F=fb.F, ad=null, i=-1, B=await belge(fb,HAT_BEK), A=await belge(fb,'k12_odevler');
+    B.forEach(function(o,j){ if(o&&o.id===id){ i=j; ad=HAT_BEK; } }); if(i<0) A.forEach(function(o,j){ if(o&&o.id===id){ i=j; ad='k12_odevler'; } });
+    if(i<0) throw new Error('Kayıt bulunamadı (silinmiş olabilir)'); var L=(ad===HAT_BEK?B:A).slice();
+    var y=fn(Object.assign({},L[i])); if(y) delete y._bek;
+    if(ad===HAT_BEK&&y&&!(y.yayin>Date.now()+15000)){ /* saati geldi / hemen aç → okul listesine taşı */
+      L.splice(i,1); await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:F.arrayUnion(y),guncelleme:Date.now()},{merge:true}); await F.setDoc(F.doc(fb.db,'maas_config',HAT_BEK),{liste:L,guncelleme:Date.now()},{merge:true}); return; }
+    if(ad==='k12_odevler'&&y&&y.yayin>Date.now()+15000){ /* açılmış kayıt ileri saate alındı → bekleme odasına geri */
+      L.splice(i,1); await F.setDoc(F.doc(fb.db,'maas_config',HAT_BEK),{liste:F.arrayUnion(y),guncelleme:Date.now()},{merge:true}); await F.setDoc(F.doc(fb.db,'maas_config','k12_odevler'),{liste:L},{merge:true}); return; }
+    if(y===null) L.splice(i,1); else L[i]=y; await F.setDoc(F.doc(fb.db,'maas_config',ad),{liste:L},{merge:true}); }
   var css=document.createElement('style'); css.textContent=
     '#bhOv{position:fixed;inset:0;z-index:2147482100;background:rgba(2,6,23,.8);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}'+
     '#bhOv .bh{background:#0f172a;color:#e2e8f0;border:2px solid #38bdf8;border-radius:22px;width:min(900px,100%);max-height:96vh;display:flex;flex-direction:column;overflow:hidden;font-family:inherit}'+
@@ -9805,8 +9843,8 @@ try{ APP.onceki={surum:'31',satir:9834,kb:1419}; APP.surum='33'; APP.tarih='14.1
   document.head.appendChild(css);
   async function ciz(){ var ov=document.getElementById('bhOv'); if(!ov) return; var ic=ov.querySelector('.bh-i'); ic.innerHTML='<div class="bh-bos">⏳ Okuldan okunuyor…</div>';
     var L=[]; try{ L=(await oku()).L.filter(bizim); }catch(x){ ic.innerHTML='<div class="bh-bos">⚠️ Okul sistemine ulaşılamadı. İnternet bağlantısını kontrol edip 🔄 Yenile’ye dokun.</div>'; return; }
-    var n=Date.now(), bek=L.filter(function(o){ return o.yayin&&o.yayin>n; }).sort(function(a,b){ return a.yayin-b.yayin; }),
-        acik=L.filter(function(o){ return !(o.yayin&&o.yayin>n)&&!(o.bitis&&o.bitis<n); }).sort(function(a,b){ return (b.yayin||b.tarih||0)-(a.yayin||a.tarih||0); });
+    var n=Date.now(), bek=L.filter(function(o){ return o._bek||(o.yayin&&o.yayin>n); }).sort(function(a,b){ return a.yayin-b.yayin; }),
+        acik=L.filter(function(o){ return !o._bek&&!(o.yayin&&o.yayin>n)&&!(o.bitis&&o.bitis<n); }).sort(function(a,b){ return (b.yayin||b.tarih||0)-(a.yayin||a.tarih||0); });
     function kart(o,b){ var t=o.yayin||o.tarih||0, dt=new Date(t), tv=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0'), gv=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
       return '<div class="bh-k '+(b?'bek':'ac')+'" data-id="'+e(o.id)+'"><div class="bh-b"><span>'+e(o.sinif||'')+'</span><span class="bh-r" style="background:'+(b?'#f59e0b;color:#111':'#16a34a;color:#fff')+'">'+(b?'⏳ '+zm(t)+'’de açılacak':'✅ Velilerde · '+zm(t))+'</span>'+(o.hatGun?'<span style="font-size:13px;color:#94a3b8">ders günü: '+e(o.hatGun)+'</span>':'')+'</div>'+
         '<textarea aria-label="Hatırlatma metni">'+e(o.detay||'')+'</textarea>'+
