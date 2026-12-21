@@ -5192,7 +5192,7 @@ function vbDagitimHesap(grid,genelMi){ var sl={}, out={};
   try{ var _g=[0,1].map(function(d){ return (grid[d]||[]).map(function(c,i){ var k=d+'|'+i; return (c&&c.c&&out[k])?{c:c.c,s:out[k],k:k}:null; }); }); if(typeof pzsTakasDag==='function') pzsTakasDag(_g,out); }catch(e){}   /* 21.12.2026 Pazartesi ↔ Salı */
   return out; }
 function pzsTakasDag(g,out){ var sin={}; [0,1].forEach(function(d){ g[d].forEach(function(x,i){ if(x){ sin[x.c]=sin[x.c]||[[],[]]; sin[x.c][d].push(x); } }); });
-  Object.keys(sin).forEach(function(cls){ var m=String(cls).match(/[1-8]/), gi=/ana/i.test(cls)?0:(m?+m[0]:-1); if(!(gi>=1&&gi<=7)||String(cls).replace(/[\s\-\/.]/g,'').toUpperCase()==='2A') return;
+  Object.keys(sin).forEach(function(cls){ var m=String(cls).match(/[1-8]/), gi=/ana/i.test(cls)?0:(m?+m[0]:-1); if(!(gi>=1&&gi<=7)||String(cls).replace(/[\s\-\/.]/g,'').toUpperCase().match(/^(1A|2A)$/)) return;
     var rob=function(s){ s=String(s).toLocaleLowerCase('tr'); return /robot|kod/.test(s)&&!/satran|ak[ıi]l|↔/.test(s); }, sa=function(s){ s=String(s).toLocaleLowerCase('tr'); return /satran|ak[ıi]l/.test(s)&&!/robot|kod|yapay|↔/.test(s); };
     var pz=sin[cls][0].filter(function(x){ return rob(x.s); }), sl=sin[cls][1].filter(function(x){ return sa(x.s); });
     for(var k=0;k<Math.min(pz.length,sl.length);k++){ var t=out[pz[k].k]; out[pz[k].k]=out[sl[k].k]; out[sl[k].k]=t; } }); }
@@ -7169,9 +7169,9 @@ async function yokla(){ if(navigator.onLine===false) return; try{ var fb=await b
 /* ---- 21.12.2026 (Sürüm 20/44/…): PAZARTESİ ↔ SALI — Barış: “Pazartesi Robotik-Kodlama Salı’ya, Salı Satranç ve Akıl-Zekâ Pazartesi’ye” ----
    Her iki gün dersi olan sınıfta (1–7) Pazartesi’nin Robotik-Kodlama dersi ile Salı’nın Satranç / Akıl-Zekâ dersi yer değiştirir.
    Saatler, sınıflar, Yapay Zekâ ve öbür günler aynen kalır. Bulut eşitlendikten sonra BİR KEZ çalışır; sonradan elle değiştirirsen dokunmaz. */
-var GOC4='dk_prog_pzt_sali_20261221', GOC5='dk_prog_2a_pzt_robotik_20261221';
+var GOC4='dk_prog_pzt_sali_20261221', GOC5='dk_prog_1a2a_pzt_robotik_20261221';   /* 21.12.2026 14:43 — 1A de 2A gibi */
 /* 21.12.2026 12:55 — Barış: “2A’da Robotik-Kodlama Pazartesi kalsın, Satranç ve Akıl-Zekâ Salı” (tablet yalnız Pazartesi) */
-var PZS_HARIC=['2A'];
+var PZS_HARIC=['2A','1A'];
 function pzsHaric(c){ c=String(c||'').replace(/[\s\-\/.]/g,'').toUpperCase(); return PZS_HARIC.indexOf(c)>=0; }
 function pzsGi(c){ c=String(c||'').toLocaleLowerCase('tr'); if(/ana|okul ?önc/.test(c)) return 0; var m=c.match(/[1-8]/); return m?+m[0]:-1; }
 function pzsRob(s){ s=String(s||'').toLocaleLowerCase('tr'); return /robot|kod/.test(s)&&!/satran|ak[ıi]l|↔/.test(s); }
@@ -7191,7 +7191,7 @@ function pzs2aGeri(grid){ var sin={}, n=0; [0,1].forEach(function(d){ (grid[d]||
   return n; }
 function goc5(){ try{ if(localStorage.getItem(GOC5)) return; }catch(e){ return; } var p=yerel(); if(!p) return;
   var y=kopya(p), n=pzs2aGeri(y.grid); if(n){ uygula(y); setTimeout(function(){ try{ yerelYakala(); }catch(e){} },150);
-    try{ bildir('🗓️ 2A: Robotik-Kodlama Pazartesi, Satranç ve Akıl-Zekâ Salı — tablet yalnız Pazartesi'); }catch(e){} }
+    try{ bildir('🗓️ 1A ve 2A: Robotik-Kodlama ve Yapay Zekâ Pazartesi, Satranç ve Akıl-Zekâ Salı — tablet yalnız Pazartesi'); }catch(e){} }
   try{ localStorage.setItem(GOC5,'1'); }catch(e){} }
 function goc4Bekle(){ var t0=Date.now(), iv=setInterval(function(){ var bitti=false; try{ bitti=!!localStorage.getItem(GOC4)&&!!localStorage.getItem(GOC5); }catch(e){ bitti=true; }
   if(bitti||Date.now()-t0>180000){ clearInterval(iv); return; } if(!K.hazir||K.mesgul||!yerel()) return; clearInterval(iv); goc4(); setTimeout(function(){ if(K.mesgul) setTimeout(goc5,2500); else goc5(); },900); },1500); }
