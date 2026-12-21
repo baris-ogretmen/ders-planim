@@ -9725,7 +9725,8 @@ try{ APP.onceki={surum:'32',satir:9842,kb:1421}; APP.surum='34'; APP.tarih='15.1
           H.satir.push({x:x,gd:gd,ks:ks,t:cumle(g,ks,idx,kisa),ileri:gd>bugun}); }); }
       out.push(H); }
     return out; }
-  function tarih(d){ return d.getDate()+' '+AY[d.getMonth()]; }
+  function tarih(d){ return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); }   /* Sürüm 38 (21.12.2026, Barış): okul defteri gibi 18.12.2026 */
+  var GUNT=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma'];
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   var ST2={ad:null,kisa:false};
   try{ var o0=JSON.parse(localStorage.getItem('dk_defter_ayar')||'{}'); ST2.kisa=!!o0.kisa; ST2.ad=o0.ad||null; }catch(e){}
@@ -9761,7 +9762,7 @@ try{ APP.onceki={surum:'32',satir:9842,kb:1421}; APP.surum='34'; APP.tarih='15.1
   function kopya(t,b){ function bitti(){ if(!b) return; var o=b.textContent; b.textContent='✓ Kopyalandı'; b.classList.add('ok'); setTimeout(function(){ b.textContent=o; b.classList.remove('ok'); },1400); }
     try{ navigator.clipboard.writeText(t).then(bitti,function(){ yedek(); }); }catch(e){ yedek(); }
     function yedek(){ var a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); try{ document.execCommand('copy'); }catch(x){} a.remove(); bitti(); } }
-  function satirMetin(s){ return GUN[s.x.gun]+' '+s.x.saat+'. ders ('+tarih(s.gd)+'): '+(s.tatil?'Resmî tatil — '+s.tatil+', ders yapılmadı.':s.t); }
+  function satirMetin(s){ return tarih(s.gd)+' '+GUNT[s.x.gun]+' · '+s.x.saat+'. ders: '+(s.tatil?'Resmî tatil — '+s.tatil+', ders yapılmadı.':s.t); }
   function ciz(){ var ov=document.getElementById('dfOv'); if(!ov) return; var L=siniflar(); if(!ST2.ad||L.indexOf(ST2.ad)<0) ST2.ad=L[0]||null;
     ov.querySelector('.df-sn').innerHTML=L.map(function(a){ return '<button type="button" data-dfs="'+esc(a)+'" class="'+(a===ST2.ad?'on':'')+'">'+esc(a)+'</button>'; }).join('')||'<span style="color:#94a3b8">Ders programı bulunamadı — Ders Saati’nde programın kayıtlı olmalı.</span>';
     ov.querySelector('.df-ar').innerHTML='<span>Biçim:</span><button type="button" data-dfb="0" class="'+(!ST2.kisa?'on':'')+'">📝 Konu + kazanım</button><button type="button" data-dfb="1" class="'+(ST2.kisa?'on':'')+'">✂️ Yalnız konu</button><span style="flex:1"></span><button type="button" data-dfgit="1">📍 Bu haftaya git</button><button type="button" data-dfhep="1">📋 Bu sınıfın hepsini kopyala</button>';
@@ -9771,7 +9772,7 @@ try{ APP.onceki={surum:'32',satir:9842,kb:1421}; APP.surum='34'; APP.tarih='15.1
     H.forEach(function(w){ var simdi=key(w.pz)<=bugunK&&key(w.cu)>=bugunK;
       h+='<div class="df-h'+(simdi?' simdi':'')+'" data-dfh="'+w.no+'"><div class="df-hb"><span>'+w.no+'. hafta · '+tarih(w.pz)+' – '+tarih(w.cu)+(simdi?' · <span style="color:#fbbf24">bu hafta</span>':'')+'</span>'+(w.ara?'':'<button type="button" class="df-k" data-dfw="'+w.no+'">📋 Haftayı kopyala</button>')+'</div>';
       if(w.ara) h+='<div class="df-ara">🏖️ '+esc(w.ara)+' — ders yapılmadı.</div>';
-      w.satir.forEach(function(s,j){ var z=GUN[s.x.gun]+' · '+s.x.saat+'. ders<br><span style="color:#94a3b8;font-weight:700">'+tarih(s.gd)+'</span>';
+      w.satir.forEach(function(s,j){ var z='<span style="color:#fde68a">'+tarih(s.gd)+'</span><br><span style="color:#94a3b8;font-weight:700">'+GUNT[s.x.gun]+' · '+s.x.saat+'. ders</span>';
         if(s.bekle){ h+='<div class="df-s bek"><div class="z">'+z+'</div><div class="t">Henüz yapılmadı</div><div></div></div>'; return; }
         if(s.tatil){ h+='<div class="df-s tat"><div class="z">'+z+'</div><div class="t">🎌 Resmî tatil — '+esc(s.tatil)+', ders yapılmadı.</div><button type="button" class="df-k" data-dfl="'+w.no+'|'+j+'">📋</button></div>'; return; }
         h+='<div class="df-s'+(s.ileri?' ileri':'')+'"><div class="z">'+z+'</div><div class="t"><small>'+(s.ileri?'🗓️ planlanan · ':'')+esc((s.ks||[]).map(function(k){ return AD[k]; }).join(' + '))+'</small>'+esc(s.t||'—')+'</div><button type="button" class="df-k" data-dfl="'+w.no+'|'+j+'">📋 Kopyala</button></div>'; });
